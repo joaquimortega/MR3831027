@@ -24,9 +24,11 @@ open scoped ContDiff ENNReal Manifold
 
 namespace BetaEnsembles
 
-open FM (Cn IsVolume VolumeBounds pointMeasure wasserstein)
+open FM (Cn IsVolume pointMeasure wasserstein)
 
 section Abstract
+
+open FM (VolumeBounds)
 
 variable {X : Type*} [MetricSpace X] [CompactSpace X] [MeasurableSpace X] [BorelSpace X]
   [Nonempty X] {V : Measure X} [IsFiniteMeasure V]

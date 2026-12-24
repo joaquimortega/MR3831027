@@ -1,0 +1,33 @@
+{
+  "root": "BetaEnsembles",
+  "prefixes": [
+    "BetaEnsembles",
+    "FeketeManifolds",
+    "FockHypersurfaces",
+    "AnalysisToolkit",
+    "TauCeti"
+  ],
+  "challenge": "BetaEnsemblesChallenge",
+  "solution": "BetaEnsemblesSolution",
+  "theorems": [
+    "BetaEnsembles.Main.theorem1_2",
+    "BetaEnsembles.Main.corollary3_1_of_one_lt",
+    "BetaEnsembles.Main.corollary3_1_of_eq_one",
+    "BetaEnsembles.Main.corollary3_1_sqrt_log",
+    "BetaEnsembles.Main.remark_sharpness",
+    "BetaEnsembles.Main.finrank_sections_asymptotics",
+    "BetaEnsembles.Main.bergmanMeasure_sub_le",
+    "BetaEnsembles.Main.integral_dist_mul_norm_kernel_le",
+    "BetaEnsembles.Main.norm_kernel_le",
+    "BetaEnsembles.Main.theorem1_2_sphere",
+    "BetaEnsembles.Main.corollary3_1_sphere",
+    "BetaEnsembles.Main.corollary3_1_sphere_sqrt_log",
+    "BetaEnsembles.Main.map_planarEnsemble",
+    "BetaEnsembles.Main.map_sphericalEnsemble",
+    "BetaEnsembles.pemantle_peres",
+    "BetaEnsembles.complexWasserstein_eq_wasserstein",
+    "BetaEnsembles.wasserstein_eq_iSup",
+    "BetaEnsembles.sum_map_betaEnsemble_two",
+    "BetaEnsembles.betaEnsemble_basis_eq"
+  ]
+}

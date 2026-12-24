@@ -34,7 +34,7 @@ theorem map_planarEnsemble (N : ℕ) :
 /-- The spherical ensemble is invariant under the isometries of the sphere (p. 380). -/
 theorem map_sphericalEnsemble (N : ℕ) (β : ℝ)
     (U : EuclideanSpace ℝ (Fin 3) ≃ₗᵢ[ℝ] EuclideanSpace ℝ (Fin 3)) :
-    (sphericalEnsemble N β).map (fun P i ↦ (⟨U (P i), by simp⟩ : S2)) = sphericalEnsemble N β := by
+    (sphericalEnsemble N β).map (fun P i ↦ rotate U (P i)) = sphericalEnsemble N β := by
   sorry
 
 /-- **Theorem 1.2 for the spherical ensemble**, for all `β ≥ 1` and any number `N ≥ 1` of

@@ -29,6 +29,12 @@ namespace BetaEnsembles
 
 open FM (Cn HermitianLineBundle IsVolume kernel wasserstein)
 
+/-- The space of the functions `L.val s`, for the holomorphic sections `s` of `L`: the sections read
+in unit vectors of the fibres. -/
+def sectionSpace {n : ℕ} {X : Type*} [MetricSpace X] [ChartedSpace (Cn n) X]
+    (L : HermitianLineBundle n X) : Submodule ℂ (X → ℂ) :=
+  L.sections.map L.valₗ
+
 section Kernel
 
 variable {X : Type*} [MetricSpace X] [CompactSpace X] [MeasurableSpace X] [BorelSpace X]
@@ -67,14 +73,15 @@ theorem finrank_sections_asymptotics (hn : 1 ≤ n) (hV : IsVolume n V) (hL : L.
 theorem bergmanMeasure_sub_le (hn : 1 ≤ n) (hV : IsVolume n V) (hL : L.IsPositive)
     (hν : L.IsCurvatureMeasure ν) :
     ∃ (C : ℝ) (k₀ : ℕ), ∀ k ≥ k₀, ∀ A : Set X, MeasurableSet A →
-      |(bergmanMeasure (normalize V) (L.system.H k)).real A - (normalize ν).real A| ≤ C / √k := by
+      |(bergmanMeasure (normalize V) (sectionSpace (L.pow k))).real A - (normalize ν).real A| ≤
+        C / √k := by
   sorry
 
 /-- The off-diagonal estimate (2.3), p. 385. -/
 theorem norm_kernel_le (hn : 1 ≤ n) (hV : IsVolume n V) (hL : L.IsPositive)
     (hν : L.IsCurvatureMeasure ν) :
     ∃ (c C : ℝ) (k₀ : ℕ), 0 < c ∧ ∀ k ≥ k₀, ∀ x y : X,
-      ‖kernel (normalize V) (L.system.H k) x y‖ ≤
+      ‖kernel (normalize V) (sectionSpace (L.pow k)) x y‖ ≤
         C * finrank ℂ (L.pow k).sections * Real.exp (-c * √k * dist x y) := by
   sorry
 
@@ -82,7 +89,8 @@ theorem norm_kernel_le (hn : 1 ≤ n) (hV : IsVolume n V) (hL : L.IsPositive)
 theorem integral_dist_mul_norm_kernel_le (hn : 1 ≤ n) (hV : IsVolume n V) (hL : L.IsPositive)
     (hν : L.IsCurvatureMeasure ν) :
     ∃ (C : ℝ) (k₀ : ℕ), ∀ k ≥ k₀, ∀ y : X,
-      ∫ x, dist x y * ‖kernel (normalize V) (L.system.H k) x y‖ ∂(normalize V) ≤ C / √k := by
+      ∫ x, dist x y * ‖kernel (normalize V) (sectionSpace (L.pow k)) x y‖ ∂(normalize V) ≤
+        C / √k := by
   sorry
 
 /-- **Theorem 1.2** (p. 380). The expected Kantorovich–Vaserstein distance from the empirical

@@ -84,6 +84,10 @@ end Measure
 /-- The unit sphere of `ℝ³`, with the chordal distance. -/
 abbrev S2 : Type := Metric.sphere (0 : EuclideanSpace ℝ (Fin 3)) 1
 
+/-- The action of a linear isometry of `ℝ³` on the sphere. -/
+def rotate (U : EuclideanSpace ℝ (Fin 3) ≃ₗᵢ[ℝ] EuclideanSpace ℝ (Fin 3)) (P : S2) : S2 :=
+  ⟨U P, by simp⟩
+
 /-- The normalized area measure of the sphere. -/
 def sphereArea : Measure S2 :=
   normalize (volume : Measure (EuclideanSpace ℝ (Fin 3))).toSphere
