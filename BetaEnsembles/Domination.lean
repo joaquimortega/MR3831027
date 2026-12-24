@@ -6,7 +6,10 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import BetaEnsembles.Rayleigh
+import TauCeti.Data.Fintype.Card.Embedding
+import TauCeti.GroupTheory.Perm.Fin
 import TauCeti.MeasureTheory.Constructions.Pi
+import TauCeti.MeasureTheory.MeasurableSpace.Pi.Basic
 
 /-!
 # Conditional expectations of a determinantal ensemble
@@ -32,7 +35,7 @@ The file also has facts on `sqDet`, on `Fin.cons` and on `IsSwapLipschitz` that
 
 @[expose] public noncomputable section
 
-open MeasureTheory Set Filter ProbabilityTheory Asymptotics
+open MeasureTheory Set Filter Asymptotics
 open scoped ComplexConjugate ENNReal Topology NNReal
 open Finset (mem_image mem_image_of_mem mem_univ mem_filter sum_congr sum_mul sum_filter sum_comm
   sum_eq_single sum_eq_zero card_image_of_injective eq_of_subset_of_card_le insert_erase
@@ -44,7 +47,9 @@ variable {X : Type*} {m : ℕ}
 
 /-- `f` is symmetric and changes at most `c` when one of the points moves. -/
 structure IsSwapLipschitz {N : ℕ} (f : (Fin N → X) → ℝ) (c : ℝ) : Prop where
+  /-- `f` is symmetric. -/
   comp_perm : ∀ x (σ : Equiv.Perm (Fin N)), f (x ∘ σ) = f x
+  /-- `f` changes at most `c` when the point `i` moves to `y`. -/
   abs_update_sub_le : ∀ x i y, |f x - f (Function.update x i y)| ≤ c
 
 /-- For a symmetric function that vanishes on tuples with a repetition, the sum over the tuples
@@ -76,13 +81,7 @@ private theorem sum_ite_mem_range {E : Type*} [Fintype E] [DecidableEq E] {n : �
   rw [sum_comm]
   simp [h2]
 
-private theorem sum_detWeight_mul {E : Type*} [Fintype E] [DecidableEq E] (v : E → Fin m → ℂ)
-    (h : Finset E → ℝ) : ∑ T, detWeight v T * h T = ∑ t, sqDet v t * h (Finset.univ.image t) := by
-  rw [← sum_fiberwise Finset.univ (fun t : Fin m → E ↦ Finset.univ.image t)]
-  refine sum_congr rfl fun T _ ↦ ?_
-  rw [detWeight, sum_mul]
-  exact sum_congr rfl fun t ht ↦ by rw [(mem_filter.1 ht).2]
-
+/-- The set of letters of a tuple does not depend on the order. -/
 private theorem image_comp_perm {E : Type*} [DecidableEq E] {n : ℕ} (t : Fin n → E)
     (σ : Equiv.Perm (Fin n)) :
     Finset.image (t ∘ σ) Finset.univ = Finset.image t Finset.univ := by
@@ -108,18 +107,46 @@ private theorem exists_setFun {E : Type*} [DecidableEq E] {n : ℕ} {f : (Fin n 
     simp [σ]
   simp only [dite_eq_left h, hσ, hf]
 
-/-- The sum over the sets that contain `o`, as a sum over the tuples that take the value `o`. -/
-private theorem sum_detWeight_mem {E : Type*} [Fintype E] [DecidableEq E] (v : E → Fin m → ℂ)
-    (o : E) (P : Finset E → Prop) [DecidablePred P] (k : Finset E → ℝ) :
-    ∑ T with P T, (if o ∈ T then detWeight v T else 0) * k T =
-      ∑ t : Fin m → E, if o ∈ Finset.image t Finset.univ then
-        (if P (Finset.image t Finset.univ) then
-          sqDet v t * k (Finset.image t Finset.univ) else 0) else 0 := by
-  have := sum_detWeight_mul v fun T ↦ if o ∈ T then (if P T then k T else 0) else 0
-  rw [sum_filter]
-  refine Eq.trans (sum_congr rfl fun T _ ↦ ?_) (this.trans (sum_congr rfl fun t _ ↦ ?_))
-  · split_ifs <;> ring
-  · split_ifs <;> ring
+/-- The function on sets of letters changes at most `c` when one letter is exchanged. -/
+private theorem abs_setFun_insert_sub_le {E : Type*} [DecidableEq E] {n : ℕ}
+    {f : (Fin (n + 1) → X) → ℝ} {c : ℝ} (hf : IsSwapLipschitz f c) {pt : E → X}
+    {F : Finset E → ℝ} (hF : ∀ t : Fin (n + 1) → E, Function.Injective t →
+      F (Finset.image t Finset.univ) = f (pt ∘ t))
+    {S : Finset E} (hS : S.card = n) {a b : E} (ha : a ∉ S) (hb : b ∉ S) :
+    |F (insert a S) - F (insert b S)| ≤ c := by
+  let s : Fin n → E := fun i ↦ (S.equivFinOfCardEq hS).symm i
+  have hs : Function.Injective s := fun i j h ↦
+    (S.equivFinOfCardEq hS).symm.injective (Subtype.val_injective h)
+  have hsS : Finset.univ.image s = S := by
+    refine eq_of_subset_of_card_le (fun a ha ↦ ?_) ?_
+    · obtain ⟨i, -, rfl⟩ := mem_image.1 ha
+      exact ((S.equivFinOfCardEq hS).symm i).property
+    · simp [card_image_of_injective _ hs, hS]
+  have key : ∀ a, a ∉ S → F (insert a S) = f (Fin.cons (pt a) (pt ∘ s)) := by
+    intro a ha
+    have hinj : Function.Injective (Fin.cons a s : Fin (n + 1) → E) := by
+      refine Fin.cons_injective_iff.2 ⟨?_, hs⟩
+      rintro ⟨i, rfl⟩
+      exact ha (hsS ▸ mem_image_of_mem _ (mem_univ _))
+    have himg : Finset.univ.image (Fin.cons a s : Fin (n + 1) → E) = insert a S := by
+      rw [← hsS]
+      ext b
+      simp [Fin.exists_fin_succ, eq_comm]
+    rw [← himg, hF _ hinj, Fin.comp_cons]
+  have h := hf.abs_update_sub_le (Fin.cons (pt a) (pt ∘ s)) 0 (pt b)
+  rwa [Fin.update_cons_zero, ← key a ha, ← key b hb] at h
+
+/-- The sum over the sets that contain `o`, as a sum over the tuples that start with `o`. -/
+private theorem sum_detWeight_mem {E : Type*} [Fintype E] [DecidableEq E]
+    (v : E → Fin (m + 1) → ℂ) (o : E) (h : Finset E → ℝ) :
+    ∑ T, (if o ∈ T then detWeight v T else 0) * h T =
+      (m + 1) * ∑ s : Fin m → E,
+        sqDet v (Fin.cons o s) * h (Finset.univ.image (Fin.cons o s)) := by
+  rw [← sum_ite_mem_range (fun t ↦ sqDet v t * h (Finset.univ.image t))
+    (fun t σ ↦ by simp only [image_comp_perm, sqDet_comp_perm])
+    (fun t ht ↦ by simp only [sqDet_eq_zero _ ht, zero_mul])]
+  simp only [← mul_ite_zero, ite_zero_mul]
+  exact sum_detWeight_mul v fun T ↦ if o ∈ T then h T else 0
 
 /-- The sum over the sets that contain `o` and `e`, as a sum over tuples that start with them. -/
 private theorem sum_detWeight_mem_mem
@@ -130,53 +157,39 @@ private theorem sum_detWeight_mem_mem
     ∑ T with e ∈ T, (if o ∈ T then detWeight v T else 0) * k T =
       (m + 2) * (m + 1) * ∑ u : Fin m → Fin M, sqDet v (Fin.cons o (Fin.cons e (ss ∘ u))) *
         k (Finset.image (Fin.cons o (Fin.cons e (ss ∘ u))) Finset.univ) := by
-  let g : (Fin (m + 2) → E) → ℝ → ℝ := fun t r ↦ sqDet v t * r
-  let G : (Fin (m + 2) → E) → ℝ := fun t ↦
-    if e ∈ Finset.univ.image t then g t (k (Finset.univ.image t)) else 0
-  have hGp : ∀ t (σ : Equiv.Perm (Fin (m + 2))), G (t ∘ σ) = G t := fun t σ ↦ by
-    simp only [G, g, image_comp_perm, sqDet_comp_perm]
-  have hG0 : ∀ t, ¬ Function.Injective t → G t = 0 := fun t ht ↦ by
-    simp [G, g, sqDet_eq_zero _ ht]
-  rw [sum_detWeight_mem v o, sum_ite_mem_range G hGp hG0]
-  have hcons : ∀ s : Fin (m + 1) → E, G (Fin.cons o s) =
-      if e ∈ Finset.univ.image s then
-        g (Fin.cons o s) (k (Finset.univ.image (Fin.cons o s))) else 0 := by
-    intro s
-    simp [G, Fin.exists_fin_succ, hoe]
-  simp only [hcons]
-  let G' : (Fin (m + 1) → E) → ℝ := fun s ↦ g (Fin.cons o s) (k (Finset.univ.image (Fin.cons o s)))
-  have hG'p : ∀ s (σ : Equiv.Perm (Fin (m + 1))), G' (s ∘ σ) = G' s := by
-    intro s σ
-    have : (Fin.cons o (s ∘ σ) : Fin (m + 2) → E) =
-        Fin.cons o s ∘ Equiv.Perm.decomposeFin.symm (0, σ) := by
-      ext i
-      cases i using Fin.cases <;> simp
-    simp only [G', g, this, image_comp_perm, sqDet_comp_perm]
-  have hG'0 : ∀ s, ¬ Function.Injective s → G' s = 0 := fun s hs ↦ by
+  let G : (Fin (m + 1) → E) → ℝ := fun s ↦
+    sqDet v (Fin.cons o s) * k (Finset.univ.image (Fin.cons o s))
+  have hGp : ∀ s (σ : Equiv.Perm (Fin (m + 1))), G (s ∘ σ) = G s := fun s σ ↦ by
+    simp only [G, Fin.cons_comp_perm, image_comp_perm, sqDet_comp_perm]
+  have hG0 : ∀ s, ¬ Function.Injective s → G s = 0 := fun s hs ↦ by
     have : ¬ Function.Injective (Fin.cons o s : Fin (m + 2) → E) := fun h ↦
       hs (Fin.cons_injective_iff.1 h).2
-    simp [G', g, sqDet_eq_zero _ this]
-  rw [sum_ite_mem_range G' hG'p hG'0, ← mul_assoc]
+    simp only [G, sqDet_eq_zero _ this, zero_mul]
+  have hcons : ∀ s : Fin (m + 1) → E,
+      e ∈ Finset.univ.image (Fin.cons o s : Fin (m + 2) → E) ↔ e ∈ Finset.univ.image s :=
+    fun s ↦ by simp [Fin.exists_fin_succ, hoe]
+  simp only [sum_filter, ← mul_ite_zero]
+  rw [sum_detWeight_mem v o]
+  simp only [hcons, mul_ite_zero]
+  rw [sum_ite_mem_range G hGp hG0, ← mul_assoc]
   push_cast
   rw [add_assoc, one_add_one_eq_two]
   congr 1
   symm
-  refine Fintype.sum_of_injective (fun u ↦ ss ∘ u) (fun u u' h ↦ ?_) _ _ (fun r hr ↦ ?_)
-    fun _ ↦ rfl
-  · exact funext fun i ↦ hss (congrFun h i)
-  · by_contra hne
-    have hinj : Function.Injective (Fin.cons o (Fin.cons e r) : Fin (m + 2) → E) := by
-      by_contra h
-      exact hne (by simp [G', g, sqDet_eq_zero _ h])
-    rw [Fin.cons_injective_iff, Fin.cons_injective_iff] at hinj
-    have h' : ∀ i, ∃ j, ss j = r i := by
-      intro i
-      rcases hcover (r i) with h | h | h
-      · exact absurd ⟨i.succ, by simp [h]⟩ hinj.1
-      · exact absurd ⟨i, h⟩ hinj.2.1
-      · exact h
-    choose u hu using h'
-    exact hr ⟨u, funext hu⟩
+  refine Fintype.sum_of_injective (fun u ↦ ss ∘ u) hss.comp_left _ _ (fun r hr ↦ ?_) fun _ ↦ rfl
+  by_contra hne
+  have hinj : Function.Injective (Fin.cons o (Fin.cons e r) : Fin (m + 2) → E) := by
+    by_contra h
+    exact hne (by simp only [G, sqDet_eq_zero _ h, zero_mul])
+  rw [Fin.cons_injective_iff, Fin.cons_injective_iff] at hinj
+  have h' : ∀ i, ∃ j, ss j = r i := by
+    intro i
+    rcases hcover (r i) with h | h | h
+    · exact absurd ⟨i.succ, by simp [h]⟩ hinj.1
+    · exact absurd ⟨i, h⟩ hinj.2.1
+    · exact h
+  choose u hu using h'
+  exact hr ⟨u, funext hu⟩
 
 /-- The sum over the sets that contain `o` and not `e`, as a sum over tuples that start with
 `o`. -/
@@ -188,43 +201,32 @@ private theorem sum_detWeight_mem_notMem
     ∑ T with e ∉ T, (if o ∈ T then detWeight v T else 0) * k T =
       (m + 2) * ∑ s : Fin (m + 1) → Fin M, sqDet v (Fin.cons o (ss ∘ s)) *
         k (Finset.image (Fin.cons o (ss ∘ s)) Finset.univ) := by
-  let g : (Fin (m + 2) → E) → ℝ → ℝ := fun t r ↦ sqDet v t * r
-  let G : (Fin (m + 2) → E) → ℝ := fun t ↦
-    if e ∉ Finset.univ.image t then g t (k (Finset.univ.image t)) else 0
-  have hGp : ∀ t (σ : Equiv.Perm (Fin (m + 2))), G (t ∘ σ) = G t := fun t σ ↦ by
-    simp only [G, g, image_comp_perm, sqDet_comp_perm]
-  have hG0 : ∀ t, ¬ Function.Injective t → G t = 0 := fun t ht ↦ by
-    simp [G, g, sqDet_eq_zero _ ht]
-  rw [sum_detWeight_mem v o, sum_ite_mem_range G hGp hG0]
+  have hcons : ∀ s : Fin (m + 1) → E,
+      e ∈ Finset.univ.image (Fin.cons o s : Fin (m + 2) → E) ↔ ∃ i, s i = e :=
+    fun s ↦ by simp [Fin.exists_fin_succ, hoe]
+  simp only [sum_filter, ← mul_ite_zero]
+  rw [sum_detWeight_mem v o]
   push_cast
   rw [add_assoc, one_add_one_eq_two]
   congr 1
   symm
-  refine Fintype.sum_of_injective (fun u ↦ ss ∘ u) (fun u u' h ↦ ?_) _ _ (fun r hr ↦ ?_)
-    fun s ↦ ?_
-  · exact funext fun i ↦ hss (congrFun h i)
+  refine Fintype.sum_of_injective (fun u ↦ ss ∘ u) hss.comp_left _ _ (fun r hr ↦ ?_) fun s ↦ ?_
   · by_contra hne
     have hinj : Function.Injective (Fin.cons o r : Fin (m + 2) → E) := by
       by_contra h
-      exact hne (by simp [G, g, sqDet_eq_zero _ h])
-    have he : e ∉ Finset.univ.image (Fin.cons o r : Fin (m + 2) → E) :=
-      fun h ↦ hne (ite_eq_right (not_not.2 h))
-    rw [Fin.cons_injective_iff] at hinj
+      exact hne (by simp only [sqDet_eq_zero _ h, zero_mul])
+    have he : ¬ ∃ i, r i = e := fun h ↦
+      hne (by rw [ite_eq_right (not_not.2 ((hcons r).2 h)), mul_zero])
     have h' : ∀ i, ∃ j, ss j = r i := by
       intro i
       rcases hcover (r i) with h | h | h
-      · exact absurd ⟨i, h⟩ hinj.1
-      · exact absurd (mem_image.2 ⟨i.succ, mem_univ _, by simp [h]⟩) he
+      · exact absurd ⟨i, h⟩ (Fin.cons_injective_iff.1 hinj).1
+      · exact absurd ⟨i, h⟩ he
       · exact h
     choose u hu using h'
     exact hr ⟨u, funext hu⟩
-  · have : e ∉ Finset.image (Fin.cons o (ss ∘ s) : Fin (m + 2) → E) Finset.univ := by
-      rw [Finset.mem_image]
-      rintro ⟨i, -, hi⟩
-      cases i using Fin.cases with
-      | zero => exact hoe hi
-      | succ j => exact hes _ hi
-    exact (ite_eq_left this).symm
+  · have : ¬ ∃ i, (ss ∘ s) i = e := fun ⟨i, hi⟩ ↦ hes _ hi
+    rw [ite_eq_left (mt (hcons _).1 this)]
 
 /-- The comparison for a finite sample `ω`: conditioning on the two points `x`, `x'` and on the
 point `x` only. -/
@@ -249,29 +251,7 @@ theorem sum_sum_sqDet_mul_le (v : X → Fin (m + 2) → ℂ) {f : (Fin (m + 2) �
     (isNegDep_detWeight (v ∘ pt)).restrict_mem o
   have hFM := hw.feder_mihail e (F₀ := F) (F₁ := fun S ↦ F (insert e S) - c) <| by
     intro S y heS hyS _ hS
-    have hS' : S.card = m + 1 := by omega
-    let s : Fin (m + 1) → E := fun i ↦ (S.equivFinOfCardEq hS').symm i
-    have hs : Function.Injective s := fun i j h ↦
-      (S.equivFinOfCardEq hS').symm.injective (Subtype.val_injective h)
-    have hsS : Finset.univ.image s = S := by
-      refine eq_of_subset_of_card_le (fun a ha ↦ ?_) ?_
-      · obtain ⟨i, -, rfl⟩ := mem_image.1 ha
-        exact ((S.equivFinOfCardEq hS').symm i).property
-      · simp [card_image_of_injective _ hs, hS']
-    have key : ∀ a, a ∉ S → F (insert a S) = f (Fin.cons (pt a) (pt ∘ s)) := by
-      intro a ha
-      have hinj : Function.Injective (Fin.cons a s : Fin (m + 2) → E) := by
-        refine Fin.cons_injective_iff.2 ⟨?_, hs⟩
-        rintro ⟨i, rfl⟩
-        exact ha (hsS ▸ mem_image_of_mem _ (mem_univ _))
-      have himg : Finset.univ.image (Fin.cons a s : Fin (m + 2) → E) = insert a S := by
-        rw [← hsS]
-        ext b
-        simp [Fin.exists_fin_succ, eq_comm]
-      rw [← himg, hF _ hinj, Fin.comp_cons]
-    have h := hf.abs_update_sub_le (Fin.cons (pt e) (pt ∘ s)) 0 (pt y)
-    rw [Fin.update_cons_zero, ← key e heS, ← key y hyS] at h
-    linarith [(abs_le.1 h).2]
+    linarith [(abs_le.1 (abs_setFun_insert_sub_le hf hF (by omega) heS hyS)).2]
   -- the sums over sets are sums over tuples
   have hss : Function.Injective ss := fun _ _ h ↦ Option.some_injective _
     (Option.some_injective _ h)
@@ -338,16 +318,7 @@ private theorem integral_comp_sample [IsProbabilityMeasure μ] {a b M : ℕ}
     (hB : ∀ u s, |Φ u s| ≤ B) {k : Fin a ⊕ Fin b → Fin M} (hk : Function.Injective k) :
     ∫ ω, Φ (fun i ↦ ω (k (.inl i))) (fun i ↦ ω (k (.inr i))) ∂(Measure.pi fun _ ↦ μ) =
       ∫ u, ∫ s, Φ u s ∂(Measure.pi fun _ ↦ μ) ∂(Measure.pi fun _ ↦ μ) := by
-  have h1 : MeasurePreserving (fun (ω : Fin M → X) i ↦ ω (k i)) (Measure.pi fun _ ↦ μ)
-      (Measure.pi fun _ ↦ μ) := by
-    have hind : iIndepFun (fun (j : Fin M) (ω : Fin M → X) ↦ ω j) (Measure.pi fun _ ↦ μ) :=
-      iIndepFun_pi (X := fun _ ↦ id) fun _ ↦ aemeasurable_id
-    have h := (iIndepFun_iff_map_fun_eq_pi_map (fun i ↦
-      (measurable_pi_apply (k i)).aemeasurable)).1 (hind.precomp hk)
-    refine ⟨by fun_prop, h.trans ?_⟩
-    congr 1
-    funext i
-    exact (measurePreserving_eval (fun _ ↦ μ) (k i)).map_eq
+  have h1 := TauCeti.measurePreserving_pi_comp_embedding (fun _ : Fin M ↦ μ) ⟨k, hk⟩
   have h2 := (measurePreserving_sumPiEquivProdPi (X := fun _ : Fin a ⊕ Fin b ↦ X)
     (fun _ ↦ μ)).comp h1
   have hi : Integrable (Function.uncurry Φ)
@@ -356,6 +327,7 @@ private theorem integral_comp_sample [IsProbabilityMeasure μ] {a b M : ℕ}
   rw [integral_integral hi, ← h2.map_eq]
   exact (integral_map h2.measurable.aemeasurable hΦ.aestronglyMeasurable).symm
 
+/-- `integral_nonpos_of_sum_nonpos` for a probability measure. -/
 private theorem integral_nonpos_of_sum_nonpos_prob [IsProbabilityMeasure μ] {a b : ℕ}
     {Φ : (Fin a → X) → (Fin b → X) → ℝ} (hΦ : Measurable (Function.uncurry Φ)) {B : ℝ}
     (hB : ∀ u s, |Φ u s| ≤ B)
@@ -393,8 +365,7 @@ private theorem integral_nonpos_of_sum_nonpos_prob [IsProbabilityMeasure μ] {a 
         linarith [(abs_le.1 this).1]
     have hcard : (Finset.univ.filter fun k : Fin a ⊕ Fin b → Fin M ↦ Function.Injective k).card =
         M.descFactorial L := by
-      rw [← Fintype.card_subtype, Fintype.card_congr (Equiv.subtypeInjectiveEquivEmbedding _ _),
-        Fintype.card_embedding_eq]
+      rw [← Fintype.card_subtype, Fintype.card_subtype_injective]
       simp [L]
     have := Finset.sum_le_sum (s := Finset.univ) fun k _ ↦ hJ k
     rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const, hcard,
@@ -467,6 +438,10 @@ def condMean (μ : Measure X) (v : X → Fin (m + 1) → ℂ) (f : (Fin (m + 1) 
   (∫ y : Fin m → X, f (Fin.cons x y : Fin (m + 1) → X) * sqDet v (Fin.cons x y : Fin (m + 1) → X)
     ∂(Measure.pi fun _ ↦ μ)) / condMass μ v x
 
+/-- The mass is nonnegative. -/
+theorem condMass_nonneg (μ : Measure X) (v : X → Fin (m + 1) → ℂ) (x : X) : 0 ≤ condMass μ v x :=
+  integral_nonneg fun _ ↦ sqDet_nonneg _ _
+
 /-- `sqDet` of measurable vectors is measurable. -/
 theorem measurable_sqDet {v : X → Fin m → ℂ} (hv : Measurable v) : Measurable (sqDet v) := by
   unfold sqDet
@@ -524,25 +499,31 @@ theorem IsSwapLipschitz.neg {Y : Type*} {N : ℕ} {f : (Fin N → Y) → ℝ} {c
   abs_update_sub_le x i y := by
     rw [neg_sub_neg, abs_sub_comm]; exact hf.abs_update_sub_le x i y
 
-/-- `Fin.cons` of a constant and a measurable tuple is measurable. -/
+/-- `Fin.cons` of a measurable point and a measurable tuple is measurable. -/
 theorem measurable_cons {Y Z : Type*} [MeasurableSpace Y] [MeasurableSpace Z] {n : ℕ}
-    (a : Y) {g : Z → Fin n → Y} (hg : Measurable g) :
-    Measurable fun z ↦ (Fin.cons a (g z) : Fin (n + 1) → Y) :=
-  .of_eval fun i ↦ by
-    cases i using Fin.cases with
-    | zero => exact measurable_const
-    | succ i => exact hg.eval
+    {a : Z → Y} (ha : Measurable a) {g : Z → Fin n → Y} (hg : Measurable g) :
+    Measurable fun z ↦ (Fin.cons (a z) (g z) : Fin (n + 1) → Y) :=
+  (TauCeti.MeasureTheory.measurableEmbedding_finCons (α := fun _ ↦ Y)).measurable.comp
+    (ha.prodMk hg)
 
-/-- Bounded measurable functions of the other points are integrable. -/
-private theorem integrable_cons {v : X → Fin (m + 1) → ℂ} (hv : Measurable v) {R : ℝ}
-    (hR : ∀ x i, ‖v x i‖ ≤ R) {n : ℕ} {t : (Fin n → X) → Fin (m + 1) → X} (ht : Measurable t)
-    {f : (Fin (m + 1) → X) → ℝ} (hfm : Measurable f) {B : ℝ} (hB : ∀ x, ‖f x‖ ≤ B) :
-    Integrable (fun y ↦ sqDet v (t y)) (Measure.pi fun _ : Fin n ↦ μ) ∧
-      Integrable (fun y ↦ f (t y) * sqDet v (t y)) (Measure.pi fun _ : Fin n ↦ μ) := by
-  have h : Integrable (fun y ↦ sqDet v (t y)) (Measure.pi fun _ : Fin n ↦ μ) :=
-    .of_bound ((measurable_sqDet hv).comp ht).aestronglyMeasurable _
-      (ae_of_all _ fun y ↦ norm_sqDet_le hR _)
-  exact ⟨h, h.bdd_mul (c := B) (hfm.comp ht).aestronglyMeasurable (ae_of_all _ fun y ↦ hB _)⟩
+section Integrable
+
+variable {Z : Type*} [MeasurableSpace Z] {ν : Measure Z} [IsFiniteMeasure ν] {v : X → Fin m → ℂ}
+  {R : ℝ} {t : Z → Fin m → X}
+
+/-- `sqDet` of bounded vectors is integrable for a finite measure. -/
+theorem integrable_sqDet_comp (hv : Measurable v) (hR : ∀ x i, ‖v x i‖ ≤ R) (ht : Measurable t) :
+    Integrable (fun z ↦ sqDet v (t z)) ν :=
+  .of_bound ((measurable_sqDet hv).comp ht).aestronglyMeasurable _
+    (ae_of_all _ fun _ ↦ norm_sqDet_le hR _)
+
+/-- A bounded function times `sqDet` of bounded vectors is integrable for a finite measure. -/
+theorem integrable_mul_sqDet_comp (hv : Measurable v) (hR : ∀ x i, ‖v x i‖ ≤ R)
+    (ht : Measurable t) {f : Z → ℝ} (hf : Measurable f) {B : ℝ} (hB : ∀ z, ‖f z‖ ≤ B) :
+    Integrable (fun z ↦ f z * sqDet v (t z)) ν :=
+  (integrable_sqDet_comp hv hR ht).bdd_mul (c := B) hf.aestronglyMeasurable (ae_of_all _ hB)
+
+end Integrable
 
 /-- The mean given two points is at most `c` above the mean given the first one. -/
 private theorem condMean_two_le {v : X → Fin (m + 2) → ℂ} (hv : Measurable v) {R : ℝ}
@@ -559,10 +540,15 @@ private theorem condMean_two_le {v : X → Fin (m + 2) → ℂ} (hv : Measurable
   set t1 : (Fin m → X) → Fin (m + 2) → X := fun u ↦
     Fin.cons x (Fin.cons x' u : Fin (m + 1) → X)
   set t0 : (Fin (m + 1) → X) → Fin (m + 2) → X := fun s ↦ Fin.cons x s
-  have ht1 : Measurable t1 := measurable_cons x (measurable_cons x' measurable_id)
-  have ht0 : Measurable t0 := measurable_cons x measurable_id
-  obtain ⟨i1, j1⟩ := integrable_cons (μ := μ) hv hR ht1 hfm hB
-  obtain ⟨i0, j0⟩ := integrable_cons (μ := μ) hv hR ht0 hfm hB
+  have ht1 : Measurable t1 :=
+    measurable_cons measurable_const (measurable_cons measurable_const measurable_id)
+  have ht0 : Measurable t0 := measurable_cons measurable_const measurable_id
+  have i1 := integrable_sqDet_comp (ν := Measure.pi fun _ ↦ μ) hv hR ht1
+  have j1 := integrable_mul_sqDet_comp (ν := Measure.pi fun _ ↦ μ) (f := fun u ↦ f (t1 u))
+    hv hR ht1 (hfm.comp ht1) fun _ ↦ hB _
+  have i0 := integrable_sqDet_comp (ν := Measure.pi fun _ ↦ μ) hv hR ht0
+  have j0 := integrable_mul_sqDet_comp (ν := Measure.pi fun _ ↦ μ) (f := fun s ↦ f (t0 s))
+    hv hR ht0 (hfm.comp ht0) fun _ ↦ hB _
   set D1 := fun u ↦ sqDet v (t1 u)
   set D0 := fun s ↦ sqDet v (t0 s)
   set Φ : (Fin m → X) → (Fin (m + 1) → X) → ℝ := fun u s ↦
@@ -610,13 +596,9 @@ private theorem exists_eq_smul_of_integral_eq_zero {v : X → Fin (m + 2) → �
     ∃ α : ℂ, v x' = α • v x := by
   set D2 : (Fin m → X) → ℝ := fun u ↦
     sqDet v (Fin.cons x (Fin.cons x' u : Fin (m + 1) → X) : Fin (m + 2) → X)
-  have ht : Measurable fun u : Fin m → X ↦
-      (Fin.cons x (Fin.cons x' u : Fin (m + 1) → X) : Fin (m + 2) → X) :=
-    measurable_cons x (measurable_cons x' measurable_id)
   have hD2 : D2 =ᵐ[Measure.pi fun _ ↦ μ] 0 :=
-    (integral_eq_zero_iff_of_nonneg (fun u ↦ sq_nonneg _)
-      (.of_bound ((measurable_sqDet hv).comp ht).aestronglyMeasurable _
-        (ae_of_all _ fun y ↦ norm_sqDet_le hR _))).1 hq
+    (integral_eq_zero_iff_of_nonneg (fun _ ↦ sqDet_nonneg _ _) (integrable_sqDet_comp hv hR <|
+      measurable_cons measurable_const (measurable_cons measurable_const measurable_id))).1 hq
   have hae : ∀ᵐ y ∂(Measure.pi fun _ : Fin (m + 1) ↦ μ),
       ∀ j : Fin (m + 1), D2 (y ∘ j.succAbove) = 0 := by
     refine ae_all_iff.2 fun j ↦ ?_
@@ -641,23 +623,8 @@ private theorem exists_eq_smul_of_integral_eq_zero {v : X → Fin (m + 2) → �
   have hcr : ∀ j : Fin (m + 1), M.cramer (v x') j.succ = 0 := by
     intro j
     have h1 : sqDet v (Function.update (Fin.cons x y : Fin (m + 2) → X) j.succ x') = 0 := by
-      have : Function.update (Fin.cons x y : Fin (m + 2) → X) j.succ x' =
-          (Fin.cons x (Fin.cons x' (y ∘ j.succAbove) : Fin (m + 1) → X) : Fin (m + 2) → X) ∘
-            Equiv.Perm.decomposeFin.symm (0, j.cycleRange) := by
-        rw [← Fin.cons_update]
-        funext i
-        cases i using Fin.cases with
-        | zero => simp
-        | succ i =>
-          have : Function.update y j x' = Fin.insertNth j x' (y ∘ j.succAbove) := by
-            conv_lhs => rw [← Fin.insertNth_self_removeNth j y]
-            rw [Fin.update_insertNth]
-            rfl
-          simp only [Function.comp_apply, Fin.cons_succ, Equiv.Perm.decomposeFin_symm_apply_succ,
-            Equiv.swap_self, Equiv.refl_apply]
-          rw [this, ← Fin.cons_comp_cycleRange]
-          rfl
-      rw [this, sqDet_comp_perm]
+      rw [← Fin.cons_update, ← Fin.insertNth_removeNth, ← Fin.cons_comp_cycleRange,
+        Fin.cons_comp_perm, sqDet_comp_perm]
       exact hy' j
     have h2 : (Matrix.of fun i k ↦
         v (Function.update (Fin.cons x y : Fin (m + 2) → X) j.succ x' k) i) =
@@ -710,18 +677,18 @@ private theorem abs_condMean_sub_le_of_integral_eq_zero {v : X → Fin (m + 2) �
     simp only [hD, mul_left_comm _ (‖α‖ ^ 2), integral_const_mul]
     rw [mul_div_mul_left _ _ hα0]
   have hcons : ∀ a : X, Measurable fun z : Fin (m + 1) → X ↦ (Fin.cons a z : Fin (m + 2) → X) :=
-    fun a ↦ measurable_cons a measurable_id
-  obtain ⟨i0, j0⟩ := integrable_cons (μ := μ) hv hR (hcons x) hfm hB
-  have j1 : Integrable (fun z ↦ f (Fin.cons x' z : Fin (m + 2) → X) *
-      sqDet v (Fin.cons x z : Fin (m + 2) → X)) (Measure.pi fun _ ↦ μ) :=
-    i0.bdd_mul (c := B) (hfm.comp (hcons x')).aestronglyMeasurable (ae_of_all _ fun y ↦ hB _)
-  have hpos : 0 < condMass μ v x := (integral_nonneg fun _ ↦ sq_nonneg _).lt_of_ne' hx
-  rw [hmean, condMean, ← sub_div, ← integral_sub j0 j1, abs_div, abs_of_pos hpos,
+    fun a ↦ measurable_cons measurable_const measurable_id
+  have i0 := integrable_sqDet_comp (ν := Measure.pi fun _ ↦ μ) hv hR (hcons x)
+  have hj : ∀ a : X, Integrable (fun z ↦ f (Fin.cons a z : Fin (m + 2) → X) *
+      sqDet v (Fin.cons x z : Fin (m + 2) → X)) (Measure.pi fun _ ↦ μ) := fun a ↦
+    integrable_mul_sqDet_comp hv hR (hcons x) (hfm.comp (hcons a)) fun _ ↦ hB _
+  have hpos : 0 < condMass μ v x := (condMass_nonneg μ v x).lt_of_ne' hx
+  rw [hmean, condMean, ← sub_div, ← integral_sub (hj x) (hj x'), abs_div, abs_of_pos hpos,
     div_le_iff₀ hpos, condMass, ← integral_const_mul, ← Real.norm_eq_abs]
   refine norm_integral_le_of_norm_le (i0.const_mul c) (ae_of_all _ fun z ↦ ?_)
   have h := hf.abs_update_sub_le (Fin.cons x z) 0 x'
   rw [Fin.update_cons_zero] at h
-  have h0 : 0 ≤ sqDet v (Fin.cons x z : Fin (m + 2) → X) := sq_nonneg _
+  have h0 := sqDet_nonneg v (Fin.cons x z : Fin (m + 2) → X)
   rw [← sub_mul, norm_mul, Real.norm_of_nonneg h0]
   exact mul_le_mul_of_nonneg_right h h0
 
@@ -736,7 +703,7 @@ private theorem abs_condMean_two_sub_le {v : X → Fin (m + 2) → ℂ} (hv : Me
           ∂(Measure.pi fun _ : Fin m ↦ μ)) /
       (∫ u, sqDet v (Fin.cons a (Fin.cons b u : Fin (m + 1) → X) : Fin (m + 2) → X)
           ∂(Measure.pi fun _ : Fin m ↦ μ)) - condMean μ v h a| ≤ c := by
-  have hpos : 0 < condMass μ v a := (integral_nonneg fun _ ↦ sq_nonneg _).lt_of_ne' ha
+  have hpos : 0 < condMass μ v a := (condMass_nonneg μ v a).lt_of_ne' ha
   have h1 := condMean_two_le hv hR hhm hh a b hpos hab
   have h2 := condMean_two_le hv hR hhm.neg hh.neg a b hpos hab
   have h3 : condMean μ v (-h) a = -condMean μ v h a := by
@@ -766,32 +733,17 @@ theorem abs_condMean_sub_le {v : X → Fin (m + 1) → ℂ} (hv : Measurable v) 
     by_cases hq : ∫ u, sqDet v (Fin.cons x (Fin.cons x' u : Fin (m + 1) → X) : Fin (m + 2) → X)
         ∂(Measure.pi fun _ : Fin m ↦ μ) = 0
     · linarith [abs_condMean_sub_le_of_integral_eq_zero hv hR hfm hf hx hx' hq]
-    have hq0 := (integral_nonneg fun u : Fin m → X ↦ sq_nonneg
-      ‖(Matrix.of fun i j ↦ v ((Fin.cons x (Fin.cons x' u : Fin (m + 1) → X) :
-        Fin (m + 2) → X) j) i).det‖).lt_of_ne' hq
+    have hq0 := (integral_nonneg fun u : Fin m → X ↦ sqDet_nonneg v
+      (Fin.cons x (Fin.cons x' u : Fin (m + 1) → X) : Fin (m + 2) → X)).lt_of_ne' hq
     -- exchanging the two points changes neither the density nor `f`
-    have hswap : ∀ u : Fin m → X,
-        (Fin.cons x' (Fin.cons x u : Fin (m + 1) → X) : Fin (m + 2) → X) =
-          (Fin.cons x (Fin.cons x' u : Fin (m + 1) → X) : Fin (m + 2) → X) ∘ Equiv.swap 0 1 := by
-      intro u
-      funext i
-      cases i using Fin.cases with
-      | zero => simp
-      | succ i =>
-        cases i using Fin.cases with
-        | zero => simp
-        | succ i =>
-          rw [Function.comp_apply, Equiv.swap_apply_of_ne_of_ne (Fin.succ_ne_zero _)]
-          · simp
-          · exact fun h ↦ Fin.succ_ne_zero i (Fin.succ_injective _ h)
     have hs1 : ∀ u : Fin m → X,
         sqDet v (Fin.cons x' (Fin.cons x u : Fin (m + 1) → X) : Fin (m + 2) → X) =
           sqDet v (Fin.cons x (Fin.cons x' u : Fin (m + 1) → X) : Fin (m + 2) → X) :=
-      fun u ↦ by rw [hswap, sqDet_comp_perm]
+      fun u ↦ by rw [← Fin.cons_cons_comp_swap_zero_one, sqDet_comp_perm]
     have hs2 : ∀ u : Fin m → X,
         f (Fin.cons x' (Fin.cons x u : Fin (m + 1) → X) : Fin (m + 2) → X) =
           f (Fin.cons x (Fin.cons x' u : Fin (m + 1) → X) : Fin (m + 2) → X) :=
-      fun u ↦ by rw [hswap, hf.comp_perm]
+      fun u ↦ by rw [← Fin.cons_cons_comp_swap_zero_one, hf.comp_perm]
     have h1 := abs_condMean_two_sub_le hv hR hfm hf hx hq0
     have h2 := abs_condMean_two_sub_le (μ := μ) (a := x') (b := x) hv hR hfm hf hx'
       (by simp only [hs1]; exact hq0)

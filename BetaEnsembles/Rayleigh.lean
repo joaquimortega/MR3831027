@@ -34,6 +34,10 @@ variable {E : Type*} {m : ℕ}
 def sqDet (v : E → Fin m → ℂ) (t : Fin m → E) : ℝ :=
   ‖(Matrix.of fun i j ↦ v (t j) i).det‖ ^ 2
 
+/-- `sqDet` is nonnegative. -/
+theorem sqDet_nonneg (v : E → Fin m → ℂ) (t : Fin m → E) : 0 ≤ sqDet v t :=
+  sq_nonneg _
+
 /-- `sqDet` is symmetric. -/
 theorem sqDet_comp_perm (v : E → Fin m → ℂ) (t : Fin m → E) (σ : Equiv.Perm (Fin m)) :
     sqDet v (t ∘ σ) = sqDet v t := by
@@ -122,18 +126,24 @@ variable [Fintype E] [DecidableEq E]
 def detWeight (v : E → Fin m → ℂ) (T : Finset E) : ℝ :=
   ∑ t : Fin m → E with univ.image t = T, sqDet v t
 
+/-- A sum over sets with the determinantal weight is a sum over tuples. -/
+theorem sum_detWeight_mul (v : E → Fin m → ℂ) (h : Finset E → ℝ) :
+    ∑ T, detWeight v T * h T = ∑ t, sqDet v t * h (univ.image t) := by
+  rw [← sum_fiberwise univ (fun t : Fin m → E ↦ univ.image t)]
+  refine sum_congr rfl fun T _ ↦ ?_
+  rw [detWeight, sum_mul]
+  exact sum_congr rfl fun t ht ↦ by rw [(mem_filter.1 ht).2]
+
 /-- Discrete Andréief identity: the generating function of the determinantal weight. -/
 theorem sum_detWeight_mul_prod (v : E → Fin m → ℂ) (z : E → ℝ) :
     ∑ T, detWeight v T * ∏ e ∈ T, z e =
       m.factorial * (∑ e, (z e : ℂ) • vecMulVec (v e) (star (v e))).det.re := by
   have htuple : ∑ T, detWeight v T * ∏ e ∈ T, z e =
       ∑ t : Fin m → E, sqDet v t * ∏ j, z (t j) := by
-    rw [← sum_fiberwise univ (fun t : Fin m → E ↦ univ.image t)]
-    refine sum_congr rfl fun T _ ↦ ?_
-    rw [detWeight, sum_mul]
-    refine sum_congr rfl fun t ht ↦ ?_
+    rw [sum_detWeight_mul]
+    refine sum_congr rfl fun t _ ↦ ?_
     by_cases hinj : Function.Injective t
-    · rw [← (mem_filter.1 ht).2, prod_image hinj.injOn]
+    · rw [prod_image hinj.injOn]
     · rw [sqDet_eq_zero v hinj, zero_mul, zero_mul]
   -- Andréief's identity for the counting measure of `E`
   let _ : MeasurableSpace E := ⊤
