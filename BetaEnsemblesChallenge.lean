@@ -365,7 +365,7 @@ section
 
 @[expose] public noncomputable section
 
-open MeasureTheory Set
+open MeasureTheory Set ProbabilityTheory
 
 open scoped ComplexConjugate ENNReal
 
@@ -375,8 +375,11 @@ variable {X : Type*} [MeasurableSpace X] {μ : Measure X}
 
 /-- An orthonormal family of `L²(μ)`. -/
 structure IsOrthonormalFamily {N : ℕ} (μ : Measure X) (φ : Fin N → X → ℂ) : Prop where
+  /-- The functions are measurable. -/
   measurable : ∀ i, Measurable (φ i)
+  /-- The functions are square integrable. -/
   memLp : ∀ i, MemLp (φ i) 2 μ
+  /-- The functions are orthonormal. -/
   integral_eq : ∀ i j, ∫ x, φ i x * conj (φ j x) ∂μ = if i = j then 1 else 0
 
 variable [SigmaFinite μ] {N : ℕ} {φ : Fin N → X → ℂ}
@@ -438,7 +441,7 @@ section
 
 open MeasureTheory Metric Set Filter Module Bundle
 
-open scoped ContDiff ENNReal Topology Manifold
+open scoped ComplexConjugate ContDiff ENNReal Topology Manifold
 
 namespace BetaEnsembles
 
@@ -545,7 +548,7 @@ section
 
 @[expose] public noncomputable section
 
-open MeasureTheory Set
+open MeasureTheory Set ProbabilityTheory
 
 open scoped ComplexConjugate ENNReal
 
@@ -615,7 +618,7 @@ section
 
 open MeasureTheory Metric Set Filter Module Bundle
 
-open scoped ContDiff ENNReal Topology Manifold
+open scoped ComplexConjugate ContDiff ENNReal Topology Manifold
 
 namespace BetaEnsembles
 
@@ -728,9 +731,9 @@ section
 
 public section
 
-open MeasureTheory Metric Set Bundle
+open MeasureTheory Metric Set Bundle Filter
 
-open scoped ContDiff ENNReal Manifold
+open scoped ContDiff ENNReal Manifold NNReal Topology
 
 namespace BetaEnsembles
 

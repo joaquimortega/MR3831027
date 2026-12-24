@@ -3,6 +3,16 @@
 One pass (2026-12-24) by an agent that had not written the proofs, on all the modules of `BetaEnsembles/` except `Defs.lean`; `Domination` and `Concentration` were done last, when they were finished.
 `Defs.lean`, the vendored code and the frozen statements were not edited.
 
+## Mechanical checks on the final tree
+* `scripts/lbuild BetaEnsembles BetaEnsemblesSolution`: success, no warning (Mathlib standard linter set).
+* `#lint in BetaEnsembles` (14 linters): 262 declarations plus 196 generated ones, no error.
+* Axioms of all the 403 theorems of `BetaEnsembles/`: `propext`, `Classical.choice`, `Quot.sound` only.
+* `python3 scripts/check_statements.py scaffold-reviewed .`: no statement changed since the reviews.
+* `scripts/check_constants.sh`: the 130 constants of `BetaEnsemblesChallenge.lean` are equal to those of the project.
+* `NatBinders.lean` (a script that lists the variables of type `ℕ` in the statements): only dimensions, levels, numbers of points and indices.
+* No `sorry`, `axiom`, `native_decide`, `set_option` or `nolint` in `BetaEnsembles/`. 16 files, 5720 lines.
+* `scripts/KernelProfile.lean` (before the quality pass): no proof that is expensive for the kernel.
+
 ## Q1. Library duplicates: changed
 Replaced by library lemmas:
 * `TauCeti.rpow_lintegral_le_measure_univ_rpow_mul` for the private Hölder inequality of `Expectation`; two measurability proofs were no longer needed.

@@ -66,7 +66,7 @@ Not formalized: results that the paper mentions as background and does not use (
 - [comparator](https://github.com/leanprover/comparator) checks the 19 main theorems. `BetaEnsemblesChallenge.lean` states them with Mathlib only. See [`comparator/README.md`](comparator/README.md) and the log `comparator/last_run.log`.
 - `lake build` gives no warning in `BetaEnsembles/` (Mathlib standard linter set) and `#lint` finds nothing. See [`blueprint/QUALITY_PASS.md`](blueprint/QUALITY_PASS.md).
 - The axioms of all the theorems of `BetaEnsembles/` are `propext`, `Classical.choice` and `Quot.sound`.
-- `BetaEnsembles/` has 16 files and about 5800 lines; the vendored code has about 21700 lines.
+- `BetaEnsembles/` has 16 files and about 5700 lines; the vendored code has about 21700 lines.
 
 ## Building
 

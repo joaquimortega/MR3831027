@@ -63,7 +63,7 @@ classification:
 
 status:
   scope: >-
-    Proved: all the results of the paper and the quoted results that it uses. About 5800
+    Proved: all the results of the paper and the quoted results that it uses. About 5700
     lines in BetaEnsembles/ (16 files) and 21700 lines copied from other projects of the same author.
     No sorry, axiom or native_decide; no linter warning with the Mathlib standard set; 19 main theorems
     checked by lake comparator.
