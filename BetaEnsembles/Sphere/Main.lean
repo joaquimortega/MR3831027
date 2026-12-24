@@ -46,7 +46,7 @@ theorem theorem1_2_sphere : ∃ C : ℝ, ∀ β : ℝ, 1 ≤ β → ∀ N : ℕ,
 
 /-- **Corollary 3.1 for the spherical ensemble** (p. 386), with `√(log k)`. -/
 theorem corollary3_1_sphere_sqrt_log {Ω : Type*} [MeasurableSpace Ω] {Q : Measure Ω}
-    [IsProbabilityMeasure Q] {P : ∀ k : ℕ, Ω → Fin k → S2} (hP : ∀ k, AEMeasurable (P k) Q)
+    {P : ∀ k : ℕ, Ω → Fin k → S2} (hP : ∀ k, AEMeasurable (P k) Q)
     (hlaw : ∀ k, Q.map (P k) = sphericalEnsemble k 2) :
     ∃ C : ℝ, ∀ᵐ ω ∂Q, ∀ᶠ k : ℕ in atTop, wasserstein (empiricalMeasure (P k ω)) sphereArea ≤
       ENNReal.ofReal (C * √(Real.log k) / √k) := by
@@ -55,7 +55,7 @@ theorem corollary3_1_sphere_sqrt_log {Ω : Type*} [MeasurableSpace Ω] {Q : Meas
 /-- **Corollary 3.1 for the spherical ensemble** (p. 386), as printed: `W(μ_k, ν) = O(log k / √k)`
 almost surely. -/
 theorem corollary3_1_sphere {Ω : Type*} [MeasurableSpace Ω] {Q : Measure Ω}
-    [IsProbabilityMeasure Q] {P : ∀ k : ℕ, Ω → Fin k → S2} (hP : ∀ k, AEMeasurable (P k) Q)
+    {P : ∀ k : ℕ, Ω → Fin k → S2} (hP : ∀ k, AEMeasurable (P k) Q)
     (hlaw : ∀ k, Q.map (P k) = sphericalEnsemble k 2) :
     ∃ C : ℝ, ∀ᵐ ω ∂Q, ∀ᶠ k : ℕ in atTop, wasserstein (empiricalMeasure (P k ω)) sphereArea ≤
       ENNReal.ofReal (C * Real.log k / √k) := by

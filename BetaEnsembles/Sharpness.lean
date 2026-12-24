@@ -31,7 +31,7 @@ section Abstract
 open FM (VolumeBounds)
 
 variable {X : Type*} [MetricSpace X] [CompactSpace X] [MeasurableSpace X] [BorelSpace X]
-  [Nonempty X] {V : Measure X} [IsFiniteMeasure V]
+  {V : Measure X} [IsFiniteMeasure V]
 
 /-- The covering argument: for a small `ε` there are at least `2 M` disjoint balls of radius
 `ε / √k`, if `M ≤ D kⁿ`. -/
@@ -54,7 +54,7 @@ end Abstract
 
 namespace Main
 
-variable {n : ℕ} {X : Type*} [MetricSpace X] [CompactSpace X] [Nonempty X]
+variable {n : ℕ} {X : Type*} [MetricSpace X] [CompactSpace X]
   [ChartedSpace (Cn n) X] [IsManifold 𝓘(ℝ, Cn n) ∞ X]
   [RiemannianBundle (fun x : X ↦ TangentSpace 𝓘(ℝ, Cn n) x)]
   [IsContMDiffRiemannianBundle 𝓘(ℝ, Cn n) ∞ (Cn n) (fun x : X ↦ TangentSpace 𝓘(ℝ, Cn n) x)]

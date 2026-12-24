@@ -35,7 +35,7 @@ structure IsSwapLipschitz {N : ℕ} (f : (Fin N → X) → ℝ) (c : ℝ) : Prop
 /-- The comparison for a finite sample `ω`: conditioning on the two points `x`, `x'` and on the
 point `x` only. -/
 theorem sum_sum_sqDet_mul_le (v : X → Fin (m + 2) → ℂ) {f : (Fin (m + 2) → X) → ℝ} {c : ℝ}
-    (hc : 0 ≤ c) (hf : IsSwapLipschitz f c) (x x' : X) {M : ℕ} (ω : Fin M → X) :
+    (hf : IsSwapLipschitz f c) (x x' : X) {M : ℕ} (ω : Fin M → X) :
     ∑ u : Fin m → Fin M, ∑ s : Fin (m + 1) → Fin M,
       sqDet v (Fin.cons x (Fin.cons x' (ω ∘ u) : Fin (m + 1) → X) : Fin (m + 2) → X) *
         sqDet v (Fin.cons x (ω ∘ s) : Fin (m + 2) → X) *

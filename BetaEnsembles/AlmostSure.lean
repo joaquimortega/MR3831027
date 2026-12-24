@@ -26,10 +26,10 @@ open FM (IsSectionSpace wasserstein)
 variable {X : Type*} [MetricSpace X] [CompactSpace X] [MeasurableSpace X] [BorelSpace X]
 
 /-- The tail of the distance `W(μ, ν)` for `N` points of a determinantal ensemble (p. 386). Here
-`D` is a positive bound of the diameter. -/
+`D` is a bound of the diameter. -/
 theorem measureReal_wasserstein_le {V : Measure X} [IsFiniteMeasure V] [V.IsOpenPosMeasure]
-    {H : Submodule ℂ (X → ℂ)} (hH : IsSectionSpace H) {N : ℕ} (b : Basis (Fin N) ℂ H) (hN : 0 < N)
-    (ν : Measure X) [IsProbabilityMeasure ν] {D : ℝ} (hD : 0 < D) (hdiam : diam (univ : Set X) ≤ D)
+    {H : Submodule ℂ (X → ℂ)} (hH : IsSectionSpace H) {N : ℕ} (b : Basis (Fin N) ℂ H)
+    (ν : Measure X) [IsProbabilityMeasure ν] {D : ℝ} (hdiam : diam (univ : Set X) ≤ D)
     {a : ℝ} (ha : 0 ≤ a) :
     (betaEnsemble V (fun i ↦ (b i : X → ℂ)) 2).real
       {x | a ≤ (wasserstein (empiricalMeasure x) ν).toReal -
@@ -39,7 +39,7 @@ theorem measureReal_wasserstein_le {V : Measure X} [IsFiniteMeasure V] [V.IsOpen
 
 /-- **Corollary 3.1 for a sequence of ensembles.** `N k` is the number of points and `P k` the law
 at level `k`; the hypotheses are the expected value of Theorem 1.2 and the concentration. No
-independence between the levels is needed. -/
+independence between the levels is needed. The measure `Q` is a probability by `hlaw`. -/
 theorem ae_eventually_wasserstein_le {N : ℕ → ℕ} (P : ∀ k, Measure (Fin (N k) → X))
     [∀ k, IsProbabilityMeasure (P k)] (ν : Measure X) [IsProbabilityMeasure ν] {n : ℕ} (hn : 1 ≤ n)
     {A c D : ℝ} (hc : 0 < c) (hD : 0 < D) {k₀ : ℕ}
@@ -49,7 +49,7 @@ theorem ae_eventually_wasserstein_le {N : ℕ → ℕ} (P : ∀ k, Measure (Fin 
       {x | a ≤ (wasserstein (empiricalMeasure x) ν).toReal -
         ∫ y, (wasserstein (empiricalMeasure y) ν).toReal ∂(P k)} ≤
           Real.exp (-(N k * a ^ 2) / (2 * D ^ 2)))
-    {Ω : Type*} [MeasurableSpace Ω] {Q : Measure Ω} [IsProbabilityMeasure Q]
+    {Ω : Type*} [MeasurableSpace Ω] {Q : Measure Ω}
     {x : ∀ k, Ω → Fin (N k) → X} (hx : ∀ k, AEMeasurable (x k) Q)
     (hlaw : ∀ k, Q.map (x k) = P k) :
     ∃ C : ℝ, ∀ᵐ ω ∂Q, ∀ᶠ k : ℕ in atTop, wasserstein (empiricalMeasure (x k ω)) ν ≤

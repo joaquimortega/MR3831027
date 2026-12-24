@@ -630,16 +630,18 @@ variable {n : ℕ} {X : Type*} [MetricSpace X] [CompactSpace X] [Nonempty X]
   [IsRiemannianManifold 𝓘(ℝ, Cn n) X] [MeasurableSpace X] [BorelSpace X]
   {V ν : Measure X} {L : HermitianLineBundle n X}
 
-/-- `N_k = c kⁿ + O(k^{n-1/2})` with `c = (2π)⁻ⁿ (n!)⁻¹ ∫ (i∂∂̄φ)ⁿ = c₁(L)ⁿ / n!` (p. 378). -/
-theorem finrank_sections_asymptotics (hn : 1 ≤ n) (hV : IsVolume n V) (hL : L.IsPositive)
+/-- `N_k = c kⁿ + O(k^{n-1/2})` with `c = (2π)⁻ⁿ (n!)⁻¹ ∫ (i∂∂̄φ)ⁿ = c₁(L)ⁿ / n!` (p. 378).
+The paper quotes the better error `O(k^{n-1})`, which is not needed. -/
+theorem finrank_sections_asymptotics (hV : IsVolume n V) (hL : L.IsPositive)
     (hν : L.IsCurvatureMeasure ν) :
     0 < ν.real univ ∧ ν univ ≠ ⊤ ∧ ∃ (C : ℝ) (k₀ : ℕ), ∀ k ≥ k₀,
       |(finrank ℂ (L.pow k).sections : ℝ) -
         ν.real univ / ((2 * Real.pi) ^ n * n.factorial) * (k : ℝ) ^ n| ≤ C * (k : ℝ) ^ n / √k := by
   sorry
 
-/-- The estimate (2.1), p. 384: the total variation of `N_k⁻¹ K_k(x, x) dσ - ν`. -/
-theorem bergmanMeasure_sub_le (hn : 1 ≤ n) (hV : IsVolume n V) (hL : L.IsPositive)
+/-- The estimate (2.1), p. 384: the total variation of `N_k⁻¹ K_k(x, x) dσ - ν`, here as
+`sup_A |b_k(A) - ν(A)|`, which is half of the norm. -/
+theorem bergmanMeasure_sub_le (hV : IsVolume n V) (hL : L.IsPositive)
     (hν : L.IsCurvatureMeasure ν) :
     ∃ (C : ℝ) (k₀ : ℕ), ∀ k ≥ k₀, ∀ A : Set X, MeasurableSet A →
       |(bergmanMeasure (normalize V) (sectionSpace (L.pow k))).real A - (normalize ν).real A| ≤
@@ -647,16 +649,14 @@ theorem bergmanMeasure_sub_le (hn : 1 ≤ n) (hV : IsVolume n V) (hL : L.IsPosit
   sorry
 
 /-- The off-diagonal estimate (2.3), p. 385. -/
-theorem norm_kernel_le (hn : 1 ≤ n) (hV : IsVolume n V) (hL : L.IsPositive)
-    (hν : L.IsCurvatureMeasure ν) :
+theorem norm_kernel_le (hV : IsVolume n V) (hL : L.IsPositive) :
     ∃ (c C : ℝ) (k₀ : ℕ), 0 < c ∧ ∀ k ≥ k₀, ∀ x y : X,
       ‖kernel (normalize V) (sectionSpace (L.pow k)) x y‖ ≤
         C * finrank ℂ (L.pow k).sections * Real.exp (-c * √k * dist x y) := by
   sorry
 
 /-- The estimate (2.2), p. 385. -/
-theorem integral_dist_mul_norm_kernel_le (hn : 1 ≤ n) (hV : IsVolume n V) (hL : L.IsPositive)
-    (hν : L.IsCurvatureMeasure ν) :
+theorem integral_dist_mul_norm_kernel_le (hn : 1 ≤ n) (hV : IsVolume n V) (hL : L.IsPositive) :
     ∃ (C : ℝ) (k₀ : ℕ), ∀ k ≥ k₀, ∀ y : X,
       ∫ x, dist x y * ‖kernel (normalize V) (sectionSpace (L.pow k)) x y‖ ∂(normalize V) ≤
         C / √k := by
@@ -680,7 +680,7 @@ independent. -/
 theorem corollary3_1_sqrt_log (hn : 1 ≤ n) (hV : IsVolume n V) (hL : L.IsPositive)
     (hν : L.IsCurvatureMeasure ν)
     (b : ∀ k, Basis (Fin (finrank ℂ (L.pow k).sections)) ℂ (L.pow k).sections)
-    {Ω : Type*} [MeasurableSpace Ω] {Q : Measure Ω} [IsProbabilityMeasure Q]
+    {Ω : Type*} [MeasurableSpace Ω] {Q : Measure Ω}
     {x : ∀ k, Ω → Fin (finrank ℂ (L.pow k).sections) → X} (hx : ∀ k, AEMeasurable (x k) Q)
     (hlaw : ∀ k, Q.map (x k) = bundleEnsemble (L.pow k) (normalize V) (b k) 2) :
     ∃ C : ℝ, ∀ᵐ a ∂Q, ∀ᶠ k : ℕ in atTop, wasserstein (empiricalMeasure (x k a)) (normalize ν) ≤
@@ -692,7 +692,7 @@ theorem corollary3_1_sqrt_log (hn : 1 ≤ n) (hV : IsVolume n V) (hL : L.IsPosit
 theorem corollary3_1_of_one_lt (hn : 1 < n) (hV : IsVolume n V) (hL : L.IsPositive)
     (hν : L.IsCurvatureMeasure ν)
     (b : ∀ k, Basis (Fin (finrank ℂ (L.pow k).sections)) ℂ (L.pow k).sections)
-    {Ω : Type*} [MeasurableSpace Ω] {Q : Measure Ω} [IsProbabilityMeasure Q]
+    {Ω : Type*} [MeasurableSpace Ω] {Q : Measure Ω}
     {x : ∀ k, Ω → Fin (finrank ℂ (L.pow k).sections) → X} (hx : ∀ k, AEMeasurable (x k) Q)
     (hlaw : ∀ k, Q.map (x k) = bundleEnsemble (L.pow k) (normalize V) (b k) 2) :
     ∃ C : ℝ, ∀ᵐ a ∂Q, ∀ᶠ k : ℕ in atTop, wasserstein (empiricalMeasure (x k a)) (normalize ν) ≤
@@ -704,7 +704,7 @@ theorem corollary3_1_of_one_lt (hn : 1 < n) (hV : IsVolume n V) (hL : L.IsPositi
 theorem corollary3_1_of_eq_one (hn : n = 1) (hV : IsVolume n V) (hL : L.IsPositive)
     (hν : L.IsCurvatureMeasure ν)
     (b : ∀ k, Basis (Fin (finrank ℂ (L.pow k).sections)) ℂ (L.pow k).sections)
-    {Ω : Type*} [MeasurableSpace Ω] {Q : Measure Ω} [IsProbabilityMeasure Q]
+    {Ω : Type*} [MeasurableSpace Ω] {Q : Measure Ω}
     {x : ∀ k, Ω → Fin (finrank ℂ (L.pow k).sections) → X} (hx : ∀ k, AEMeasurable (x k) Q)
     (hlaw : ∀ k, Q.map (x k) = bundleEnsemble (L.pow k) (normalize V) (b k) 2) :
     ∃ C : ℝ, ∀ᵐ a ∂Q, ∀ᶠ k : ℕ in atTop, wasserstein (empiricalMeasure (x k a)) (normalize ν) ≤
@@ -738,7 +738,7 @@ open FM (Cn IsVolume pointMeasure wasserstein)
 
 namespace Main
 
-variable {n : ℕ} {X : Type*} [MetricSpace X] [CompactSpace X] [Nonempty X]
+variable {n : ℕ} {X : Type*} [MetricSpace X] [CompactSpace X]
   [ChartedSpace (Cn n) X] [IsManifold 𝓘(ℝ, Cn n) ∞ X]
   [RiemannianBundle (fun x : X ↦ TangentSpace 𝓘(ℝ, Cn n) x)]
   [IsContMDiffRiemannianBundle 𝓘(ℝ, Cn n) ∞ (Cn n) (fun x : X ↦ TangentSpace 𝓘(ℝ, Cn n) x)]
@@ -800,7 +800,7 @@ theorem theorem1_2_sphere : ∃ C : ℝ, ∀ β : ℝ, 1 ≤ β → ∀ N : ℕ,
 
 /-- **Corollary 3.1 for the spherical ensemble** (p. 386), with `√(log k)`. -/
 theorem corollary3_1_sphere_sqrt_log {Ω : Type*} [MeasurableSpace Ω] {Q : Measure Ω}
-    [IsProbabilityMeasure Q] {P : ∀ k : ℕ, Ω → Fin k → S2} (hP : ∀ k, AEMeasurable (P k) Q)
+    {P : ∀ k : ℕ, Ω → Fin k → S2} (hP : ∀ k, AEMeasurable (P k) Q)
     (hlaw : ∀ k, Q.map (P k) = sphericalEnsemble k 2) :
     ∃ C : ℝ, ∀ᵐ ω ∂Q, ∀ᶠ k : ℕ in atTop, wasserstein (empiricalMeasure (P k ω)) sphereArea ≤
       ENNReal.ofReal (C * √(Real.log k) / √k) := by
@@ -809,7 +809,7 @@ theorem corollary3_1_sphere_sqrt_log {Ω : Type*} [MeasurableSpace Ω] {Q : Meas
 /-- **Corollary 3.1 for the spherical ensemble** (p. 386), as printed: `W(μ_k, ν) = O(log k / √k)`
 almost surely. -/
 theorem corollary3_1_sphere {Ω : Type*} [MeasurableSpace Ω] {Q : Measure Ω}
-    [IsProbabilityMeasure Q] {P : ∀ k : ℕ, Ω → Fin k → S2} (hP : ∀ k, AEMeasurable (P k) Q)
+    {P : ∀ k : ℕ, Ω → Fin k → S2} (hP : ∀ k, AEMeasurable (P k) Q)
     (hlaw : ∀ k, Q.map (P k) = sphericalEnsemble k 2) :
     ∃ C : ℝ, ∀ᵐ ω ∂Q, ∀ᶠ k : ℕ in atTop, wasserstein (empiricalMeasure (P k ω)) sphereArea ≤
       ENNReal.ofReal (C * Real.log k / √k) := by

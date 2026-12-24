@@ -1,8 +1,8 @@
 # B. The theorem of Pemantle and Peres
 
 Quoted on p. 386: for a determinantal process `Z` of `N` points and `f` Lipschitz-1 on finite counting measures (total variation distance), `ℙ(f-𝔼f ≥ a) ≤ 3 exp(-a²/(16(a+2N)))`. It is not in Mathlib nor Tau Ceti, so it is proved.
-A determinantal process with exactly `N` points has as kernel a projection of rank `N`; its law on tuples has the density `|det(φᵢ(xⱼ))|²/N!`. The original proof: determinantal measures are strong Rayleigh, hence negatively associated (Feder–Mihail), hence
-have the stochastic covering property, hence the increments of the Doob martingale are bounded, and Azuma–Hoeffding. Here is the same proof, written for this class. The passage from finite sets to a general space is done by averaging over samples.
+A determinantal process with exactly `N` points has as kernel a projection of rank `N`; its law on tuples has the density `|det(φᵢ(xⱼ))|²/N!`. The original proof: determinantal measures are strong Rayleigh, a property that conditioning preserves; so all the conditionings are negatively associated (Feder–Mihail), and with homogeneity this gives
+the stochastic covering property, hence the increments of the Doob martingale are bounded, and Azuma–Hoeffding. Here is the same proof, written for this class. The passage from finite sets to a general space is done by averaging over samples.
 
 ## B1 `FederMihail.lean` (only Mathlib)
 Weight `w` on subsets of a finite `E`. `IsNegDep m w`: `w ≥ 0`, supported on `#T=m`, and for all `A, B` and `e≠f` the weight restricted to `{A⊆T, B∩T=∅}` has `w(ef)w(ē f̄) ≤ w(e f̄)w(ē f)`.
@@ -47,3 +47,25 @@ Weight `w` on subsets of a finite `E`. `IsNegDep m w`: `w ≥ 0`, supported on `
 * `measureReal_betaEnsemble_two_le`: by the previous item the law is `Z⁻¹D dμ'^N`, `Z=N!`. Chernoff: for `t≥0`, `ℙ(f-𝔼f≥a) ≤ e^{-ta}𝔼e^{t(f-𝔼f)} ≤ exp(-ta+Nc²t²/2)`; `t=a/(Nc²)`. If `Nc²=0` the right side is `exp 0=1` (division by zero in Lean). `f` is bounded, so integrable.
 * `pemantle_peres_homogeneous`: `f(x)=F({x₁,…,x_N})` is symmetric and moving a point changes the multiset by total variation `≤2`: `c=2`, `2Nc²=8N`.
 * `pemantle_peres`: `a²/(16(a+2N)) ≤ a²/(8N)` for `N>0`, `a≥0`. For `N=0`: `f` is constant; if `a>0` the set is empty; if `a=0` the bound is `3`.
+
+## Details for the implementer (from the review)
+**F3 (minor, proof) `sum_sum_sqDet_mul_le`: the multiplicities `(m+2)(m+1)` and `(m+2)` are right (checked by enumeration) but "by symmetry" is not a literal step.** Proposed helper: if `g : (Fin (n+1) → E) → ℝ` is symmetric and `0` on non-injective tuples, then
+`∑_t [a ∈ range t] g t = (n+1) ∑_{s : Fin n → E} g (Fin.cons a s)`. Proof: an injective `t` takes the value `a` at exactly one `i`; sum over `i`, write `t = Fin.insertNth i a s`, and move `i` to `0` by symmetry.
+Use it for `a = none`, and for the first family again for `a = some none` with `s ↦ g (cons none s)`, which is again symmetric and `0` on non-injective tuples. The remaining tuples with a value in `{none, some none}` have weight `0` (repetition) or are excluded, so `s = some ∘ some ∘ u`.
+
+**F4 (minor, proof) `integral_nonpos_of_sum_nonpos`: name the limit.** `M^{\underline L}/M^L → 1` is `isEquivalent_descFactorial` (`Mathlib/Analysis/SpecialFunctions/Choose.lean`). Say also that `B ≥ 0` because `X` is not empty when `μ ≠ 0`, and that the pairs to discard are those whose *joint* map `Fin a ⊕ Fin b → Fin M` is not injective (the document does this correctly).
+
+**F5 (minor, proof) `integral_exp_mul_sqDet_le`: the matrix `A` with `A v(x) = e₁`.** I did not find this in Mathlib as such. Explicit alternative: choose `i₀` with `v(x)_{i₀} ≠ 0`, subtract `(v(x)_i/v(x)_{i₀})·row i₀` from the row `i ≠ i₀` (`Matrix.det_eq_of_forall_row_eq_smul_add_const`) and expand along the first column (`Matrix.det_succ_column_zero`):
+`sqDet v (cons x y) = ‖v(x)_{i₀}‖² · sqDet v' y`, `v'(y)_i = v(y)_{i₀.succAbove i} - (v(x)_{i₀.succAbove i}/v(x)_{i₀}) v(y)_{i₀}`. `v'` is measurable and bounded by a constant that depends on `x`; this is allowed because the induction is over all `v, R, f`.
+
+**F6 (minor, proof) `integral_exp_mul_sqDet_le`: measurability is not mentioned.** Hoeffding's lemma needs `condMean` a.e. measurable: `condMass` and the numerator are integrals with a parameter (`StronglyMeasurable.integral_prod_right'`). The interval is `[I, I+2c]`, `I = inf {g(x) : J(x) ≠ 0}`; `π{J = 0} = 0`, so no extension by a constant is needed (`hasSubgaussianMGF_of_mem_Icc` asks for an a.e. bound).
+
+**F7 (minor, proof) library names.** All compiled in the store:
+- `exists_bounded_generators`: `TauCeti.pi_withDensity` (module `TauCeti.MeasureTheory.Measure.PiWithDensity`) is exactly the statement that the document tells the reader to search for.
+- `partitionFunction_two`: `MeasureTheory.integral_norm_det_sq` (module `TauCeti.MeasureTheory.Integral.Determinant.Andreief`) gives `∫ ‖det‖² = N!` directly, with hypotheses of the same form as `memLp` and `integral_eq`; `TauCeti.integral_determinantalDensity` has the factor `1/N!`.
+- `sum_detWeight_mul_prod`: `MeasureTheory.integral_prod_mul_norm_det_sq` is the weighted version.
+- `measureReal_betaEnsemble_two_le`: `ProbabilityTheory.measure_ge_le_exp_mul_mgf`.
+
+**F8 (minor, text) introduction of document B.** "strong Rayleigh, hence negatively associated, hence the stochastic covering property" is not a chain of implications. [14, Prop. 2.2] uses negative association of *all conditionings* and *homogeneity*. This is what `IsNegDep` contains, so the Lean statements are right. Proposed text:
+"determinantal measures are strong Rayleigh, hence all their conditionings are negatively associated (Feder–Mihail); with homogeneity this gives the stochastic covering property".
+

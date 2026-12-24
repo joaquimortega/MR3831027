@@ -65,14 +65,13 @@ theorem empiricalMeasure_comp_perm (x : Fin N → X) (σ : Equiv.Perm (Fin N)) :
   sorry
 
 /-- The distance to a fixed measure is a continuous function of the configuration. -/
-theorem continuous_wasserstein_empiricalMeasure (hN : 0 < N) (ν : Measure X)
-    [IsProbabilityMeasure ν] :
+theorem continuous_wasserstein_empiricalMeasure (ν : Measure X) [IsProbabilityMeasure ν] :
     Continuous fun x : Fin N → X ↦ (wasserstein (empiricalMeasure x) ν).toReal := by
   sorry
 
 /-- If one of the `N` points moves, the distance to a fixed measure changes at most `diam X / N`.
 This is the Lipschitz property of the functional `f(σ) = n W(σ / n, ν)` of p. 386. -/
-theorem abs_wasserstein_update_sub_le (hN : 0 < N) (ν : Measure X) [IsProbabilityMeasure ν]
+theorem abs_wasserstein_update_sub_le (ν : Measure X) [IsProbabilityMeasure ν]
     (x : Fin N → X) (i : Fin N) (y : X) :
     |(wasserstein (empiricalMeasure x) ν).toReal -
       (wasserstein (empiricalMeasure (Function.update x i y)) ν).toReal| ≤
@@ -90,7 +89,7 @@ theorem abs_mul_wasserstein_cons_sub_le (ν : Measure X) [IsProbabilityMeasure �
 omit [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] in
 /-- The transport estimate of p. 384: the complex measure `p = ∑ⱼ w j(x) dV(x) ⊗ δ_{xⱼ}(y)` has
 marginals `g dV` and `N⁻¹ ∑ δ_{xⱼ}`. -/
-theorem wasserstein_empiricalMeasure_le {V : Measure X} [IsFiniteMeasure V] (hN : 0 < N)
+theorem wasserstein_empiricalMeasure_le {V : Measure X} (hN : 0 < N)
     (x : Fin N → X) {w : Fin N → X → ℂ} {g : X → ℝ} (hg : Continuous g) (hg0 : ∀ y, 0 ≤ g y)
     (hw : ∀ j, Integrable (w j) V) (h1 : ∀ j, ∫ y, w j y ∂V = (N : ℂ)⁻¹)
     (h2 : ∀ y, ∑ j, w j y = (g y : ℂ)) :

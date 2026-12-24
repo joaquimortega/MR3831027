@@ -32,8 +32,7 @@ variable {X : Type*} [MeasurableSpace X] {μ : Measure X}
 /-- Bound of the exponential moments, for bounded generators and a finite measure. -/
 theorem integral_exp_mul_sqDet_le [IsFiniteMeasure μ] {m : ℕ} {v : X → Fin m → ℂ}
     (hv : Measurable v) {R : ℝ} (hR : ∀ x i, ‖v x i‖ ≤ R) {f : (Fin m → X) → ℝ}
-    (hfm : Measurable f) {c : ℝ} (hf : IsSwapLipschitz f c) (t : ℝ)
-    (hZ : ∫ x, sqDet v x ∂(Measure.pi fun _ ↦ μ) ≠ 0) :
+    (hfm : Measurable f) {c : ℝ} (hf : IsSwapLipschitz f c) (t : ℝ) :
     ∫ x, Real.exp (t * f x) * sqDet v x ∂(Measure.pi fun _ ↦ μ) ≤
       (∫ x, sqDet v x ∂(Measure.pi fun _ ↦ μ)) *
         Real.exp (t * ((∫ x, f x * sqDet v x ∂(Measure.pi fun _ ↦ μ)) /
@@ -83,7 +82,8 @@ theorem pemantle_peres (hφ : IsOrthonormalFamily μ φ) {F : Multiset X → ℝ
       3 * Real.exp (-a ^ 2 / (16 * (a + 2 * N))) := by
   sorry
 
-/-- The bound given by the proof, for a process with exactly `N` points. -/
+/-- The bound given by the proof, for a process with exactly `N` points (Theorem 3.4 of Pemantle and
+Peres, for homogeneous processes). -/
 theorem pemantle_peres_homogeneous (hφ : IsOrthonormalFamily μ φ) {F : Multiset X → ℝ}
     (hF : IsLipschitzOne F) (hFm : Measurable fun x : Fin N → X ↦ F (Finset.univ.val.map x))
     {a : ℝ} (ha : 0 ≤ a) :
