@@ -1,0 +1,30 @@
+Resolving dependencies
+Building BetaEnsemblesChallenge
+⚠ [18399/18401] Replayed BetaEnsemblesChallenge
+warning: BetaEnsemblesChallenge.lean:487:8: declaration uses `sorry`
+warning: BetaEnsemblesChallenge.lean:493:8: declaration uses `sorry`
+warning: BetaEnsemblesChallenge.lean:530:8: declaration uses `sorry`
+warning: BetaEnsemblesChallenge.lean:562:8: declaration uses `sorry`
+warning: BetaEnsemblesChallenge.lean:598:8: declaration uses `sorry`
+warning: BetaEnsemblesChallenge.lean:638:8: declaration uses `sorry`
+warning: BetaEnsemblesChallenge.lean:647:8: declaration uses `sorry`
+warning: BetaEnsemblesChallenge.lean:655:8: declaration uses `sorry`
+warning: BetaEnsemblesChallenge.lean:662:8: declaration uses `sorry`
+warning: BetaEnsemblesChallenge.lean:672:8: declaration uses `sorry`
+warning: BetaEnsemblesChallenge.lean:683:8: declaration uses `sorry`
+warning: BetaEnsemblesChallenge.lean:695:8: declaration uses `sorry`
+warning: BetaEnsemblesChallenge.lean:707:8: declaration uses `sorry`
+warning: BetaEnsemblesChallenge.lean:752:8: declaration uses `sorry`
+warning: BetaEnsemblesChallenge.lean:787:8: declaration uses `sorry`
+warning: BetaEnsemblesChallenge.lean:792:8: declaration uses `sorry`
+warning: BetaEnsemblesChallenge.lean:799:8: declaration uses `sorry`
+warning: BetaEnsemblesChallenge.lean:805:8: declaration uses `sorry`
+warning: BetaEnsemblesChallenge.lean:814:8: declaration uses `sorry`
+Build completed successfully (18401 jobs).
+Exporting #[Quot, Quot.mk, Quot.lift, Quot.ind, BetaEnsembles.Main.theorem1_2, BetaEnsembles.Main.corollary3_1_of_one_lt, BetaEnsembles.Main.corollary3_1_of_eq_one, BetaEnsembles.Main.corollary3_1_sqrt_log, BetaEnsembles.Main.remark_sharpness, BetaEnsembles.Main.finrank_sections_asymptotics, BetaEnsembles.Main.bergmanMeasure_sub_le, BetaEnsembles.Main.integral_dist_mul_norm_kernel_le, BetaEnsembles.Main.norm_kernel_le, BetaEnsembles.Main.theorem1_2_sphere, BetaEnsembles.Main.corollary3_1_sphere, BetaEnsembles.Main.corollary3_1_sphere_sqrt_log, BetaEnsembles.Main.map_planarEnsemble, BetaEnsembles.Main.map_sphericalEnsemble, BetaEnsembles.pemantle_peres, BetaEnsembles.complexWasserstein_eq_wasserstein, BetaEnsembles.wasserstein_eq_iSup, BetaEnsembles.sum_map_betaEnsemble_two, BetaEnsembles.betaEnsemble_basis_eq, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce, Nat, String, String.mk, Char, optParam, autoParam, semiOutParam, outParam] from BetaEnsemblesChallenge
+Building BetaEnsemblesSolution
+Build completed successfully (22152 jobs).
+Exporting #[Quot, Quot.mk, Quot.lift, Quot.ind, BetaEnsembles.Main.theorem1_2, BetaEnsembles.Main.corollary3_1_of_one_lt, BetaEnsembles.Main.corollary3_1_of_eq_one, BetaEnsembles.Main.corollary3_1_sqrt_log, BetaEnsembles.Main.remark_sharpness, BetaEnsembles.Main.finrank_sections_asymptotics, BetaEnsembles.Main.bergmanMeasure_sub_le, BetaEnsembles.Main.integral_dist_mul_norm_kernel_le, BetaEnsembles.Main.norm_kernel_le, BetaEnsembles.Main.theorem1_2_sphere, BetaEnsembles.Main.corollary3_1_sphere, BetaEnsembles.Main.corollary3_1_sphere_sqrt_log, BetaEnsembles.Main.map_planarEnsemble, BetaEnsembles.Main.map_sphericalEnsemble, BetaEnsembles.pemantle_peres, BetaEnsembles.complexWasserstein_eq_wasserstein, BetaEnsembles.wasserstein_eq_iSup, BetaEnsembles.sum_map_betaEnsemble_two, BetaEnsembles.betaEnsemble_basis_eq, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce, Nat, String, String.mk, Char, optParam, autoParam, semiOutParam, outParam] from BetaEnsemblesSolution
+Running Lean default kernel on solution
+Lean default kernel accepts the solution
+Your solution is okay!

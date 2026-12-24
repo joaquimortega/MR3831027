@@ -17,7 +17,7 @@ scripts/check_constants.sh
 scripts/run_comparator.sh
 ```
 
-The third command is a quick comparison of the constants of the two files. The last one runs all the theorems together (12 GB of memory, about 13 minutes). `scripts/KernelProfile.lean` finds the proofs that are expensive for the kernel.
+The third command is a quick comparison of the constants of the two files. The last one runs all the theorems together (12 GB of memory, about 7 minutes). `scripts/KernelProfile.lean` finds the proofs that are expensive for the kernel.
 `lake comparator` needs `bubblewrap`; the wrapper `scripts/bwrap-pkgs` is only needed when `.lake/packages` has symbolic links to directories outside the project.
 
 **What is not in the list.** The lemmas on Lagrange sections (`BetaEnsembles/Lagrange.lean`), `norm_det_sq_eq_det_kernel` (`BetaEnsembles/Determinantal.lean`), the main estimate for spaces of sections (`BetaEnsembles/Expectation.lean`) and `pemantle_peres_homogeneous`, which is stronger than `pemantle_peres`. They are checked by Lean with the rest of the project.
