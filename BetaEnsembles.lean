@@ -17,6 +17,7 @@ public import BetaEnsembles.Determinantal
 public import BetaEnsembles.AlmostSure
 public import BetaEnsembles.Bundle
 public import BetaEnsembles.Sharpness
+public import BetaEnsembles.Sphere.Coordinates
 public import BetaEnsembles.Sphere.Stereographic
 public import BetaEnsembles.Sphere.Sections
 public import BetaEnsembles.Sphere.Main
