@@ -7,8 +7,9 @@ module
 
 public import BetaEnsembles.Defs
 public import FeketeManifolds.Abstract.Wasserstein
+import TauCeti.MeasureTheory.Integral.Bochner.WithDensity
+import TauCeti.MeasureTheory.Integral.ContinuousMap
 import TauCeti.MeasureTheory.OptimalTransport.Wasserstein.KantorovichRubinstein
-import Mathlib.MeasureTheory.VectorMeasure.Variation.SignedMeasure
 
 /-!
 # The Kantorovich–Vaserstein distance (Section 1.1)
@@ -21,9 +22,8 @@ properties of the distance to an empirical measure.
 * `complexWasserstein_eq_wasserstein`: the inequality `W ≤ W̃` is the displayed inequality of
   p. 381, applied to the Jordan decomposition of the real part of the complex plan, followed by
   duality.
-* NOTEBOOK: p. 386 states that `f(σ) = n W(σ / n, ν)` is Lipschitz with norm one. For configurations
-  of different numbers of points the constant obtained is `diam X`
-  (`abs_mul_wasserstein_cons_sub_le`), not `1`.
+* The functional `f(σ) = n W(σ / n, ν)` of p. 386 is Lipschitz with constant `diam X`
+  (`abs_mul_wasserstein_cons_sub_le`); the paper states the constant `1`.
 -/
 
 public section
@@ -102,16 +102,15 @@ private lemma wasserstein_le_of_signed (r : SignedMeasure (X × X))
       congr 1
       have := (hr _ (hq hA)).symm.trans (h A hA)
       linarith
-    have hint : ∀ (ρ : Measure X) [IsFiniteMeasure ρ], Integrable f ρ := fun ρ _ ↦
-      hf.integrable_of_hasCompactSupport (.of_compactSpace _)
     have := congrArg (fun ρ : Measure X ↦ ∫ x, f x ∂ρ) hm
-    simp only [integral_add_measure (hint κ) (hint _)] at this
+    simp only [integral_add_measure (μ := κ) hf.integrable_of_compactSpace
+      hf.integrable_of_compactSpace] at this
     rw [integral_map hq.aemeasurable hf.aestronglyMeasurable,
       integral_map hq.aemeasurable hf.aestronglyMeasurable] at this
     linarith
   have hd : Continuous fun p : X × X ↦ dist p.1 p.2 := continuous_dist
   have hint : ∀ {g : X × X → ℝ}, Continuous g → ∀ (ρ : Measure (X × X)) [IsFiniteMeasure ρ],
-      Integrable g ρ := fun hg ρ _ ↦ hg.integrable_of_hasCompactSupport (.of_compactSpace _)
+      Integrable g ρ := fun hg _ _ ↦ hg.integrable_of_compactSpace
   have hfin : ∫⁻ p, edist p.1 p.2 ∂r.totalVariation =
       ENNReal.ofReal (∫ p, dist p.1 p.2 ∂r.totalVariation) := by
     rw [ofReal_integral_eq_lintegral_ofReal (hint hd _) (ae_of_all _ fun _ ↦ dist_nonneg)]
@@ -205,9 +204,8 @@ theorem empiricalMeasure_comp_perm (x : Fin N → X) (σ : Equiv.Perm (Fin N)) :
 /-- The integral against an empirical measure is the mean over the points. -/
 private lemma integral_empiricalMeasure {f : X → ℝ} (hf : Continuous f) (x : Fin N → X) :
     ∫ y, f y ∂empiricalMeasure x = (N : ℝ)⁻¹ * ∑ i, f (x i) := by
-  have hint : ∀ a : X, Integrable f (Measure.dirac a) := fun a ↦
-    hf.integrable_of_hasCompactSupport (.of_compactSpace _)
-  rw [empiricalMeasure, integral_smul_measure, integral_finsetSum_measure fun i _ ↦ hint _]
+  rw [empiricalMeasure, integral_smul_measure,
+    integral_finsetSum_measure fun i _ ↦ hf.integrable_of_compactSpace]
   simp only [integral_dirac, ENNReal.toReal_inv, ENNReal.toReal_natCast, smul_eq_mul]
 
 /-- The distance changes at most by the mean displacement of the points. -/
@@ -291,9 +289,8 @@ theorem abs_mul_wasserstein_cons_sub_le (ν : Measure X) [IsProbabilityMeasure �
   -- the contribution of the new point
   have hnew : ∀ f : X → ℝ, LipschitzWith 1 f → |f y - ∫ t, f t ∂ν| ≤ D := by
     intro f hf
-    have hi : Integrable f ν := hf.continuous.integrable_of_hasCompactSupport (.of_compactSpace _)
     have h1 : ∫ t, (f y - f t) ∂ν = f y - ∫ t, f t ∂ν := by
-      rw [integral_sub (integrable_const _) hi]
+      rw [integral_sub (integrable_const _) hf.continuous.integrable_of_compactSpace]
       simp
     rw [← h1, ← Real.norm_eq_abs]
     refine (norm_integral_le_of_norm_le_const (C := D) (ae_of_all _ fun t ↦ ?_)).trans
@@ -338,10 +335,6 @@ theorem wasserstein_empiricalMeasure_le {V : Measure X} (hN : 0 < N)
       ENNReal.ofReal (∑ j, ∫ y, dist y (x j) * ‖w j y‖ ∂V) := by
   have := isProbabilityMeasure_empiricalMeasure hN x
   have hsumw : (fun y ↦ ∑ j, w j y) = fun y ↦ (g y : ℂ) := funext h2
-  have hgi : Integrable g V := by
-    have h : Integrable (fun y ↦ (g y : ℂ)) V :=
-      hsumw ▸ integrable_finsetSum _ fun j _ ↦ hw j
-    simpa using h.re
   have hg1 : ∫ y, g y ∂V = 1 := by
     have h : ∫ y, (g y : ℂ) ∂V = 1 := by
       rw [← hsumw, integral_finsetSum _ fun j _ ↦ hw j]
@@ -349,10 +342,7 @@ theorem wasserstein_empiricalMeasure_le {V : Measure X} (hN : 0 < N)
       exact mul_inv_cancel₀ (by exact_mod_cast hN.ne')
     rw [integral_complex_ofReal] at h
     exact_mod_cast h
-  have : IsProbabilityMeasure (V.withDensity fun y ↦ ENNReal.ofReal (g y)) := by
-    constructor
-    rw [withDensity_apply _ .univ, Measure.restrict_univ,
-      ← ofReal_integral_eq_lintegral_ofReal hgi (ae_of_all _ hg0), hg1, ENNReal.ofReal_one]
+  have := TauCeti.MeasureTheory.isProbabilityMeasure_withDensity_ofReal (ae_of_all V hg0) hg1
   refine wasserstein_le_of_forall fun f hf ↦ ?_
   have hfc := hf.continuous
   obtain ⟨M, hM⟩ := (isCompact_range hfc.norm).bddAbove
@@ -369,10 +359,9 @@ theorem wasserstein_empiricalMeasure_le {V : Measure X} (hN : 0 < N)
     rw [← integral_finsetSum _ fun j _ ↦ hfw j]
     simp only [← Finset.mul_sum, h2, ← Complex.ofReal_mul]
     rw [integral_complex_ofReal, Complex.ofReal_re,
-      integral_withDensity_eq_integral_toReal_smul hg.measurable.ennreal_ofReal
-        (ae_of_all _ fun _ ↦ ENNReal.ofReal_lt_top)]
-    refine integral_congr_ae (ae_of_all _ fun y ↦ ?_)
-    simp only [ENNReal.toReal_ofReal (hg0 y), smul_eq_mul, mul_comm]
+      TauCeti.MeasureTheory.integral_withDensity_ofReal hg.measurable.aemeasurable
+        (ae_of_all _ hg0)]
+    simp only [smul_eq_mul, mul_comm]
   rw [hμ, hν, ← Complex.sub_re, ← Finset.sum_sub_distrib]
   refine (Complex.re_le_norm _).trans ((norm_sum_le _ _).trans (Finset.sum_le_sum fun j _ ↦ ?_))
   rw [← integral_const_mul, ← integral_sub ((hw j).const_mul _) (hfw j)]

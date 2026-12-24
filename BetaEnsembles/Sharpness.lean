@@ -7,6 +7,9 @@ module
 
 public import BetaEnsembles.Transport
 public import FeketeManifolds.Geometry.Volume
+import FeketeManifolds.Abstract.Density
+import TauCeti.MeasureTheory.Integral.Bochner.WithDensity
+import TauCeti.MeasureTheory.Integral.ContinuousMap
 
 /-!
 # The rate of convergence cannot be improved (Remark of p. 383)
@@ -20,14 +23,14 @@ points of `E`, and the function `d(x, E)` is large on the concentric balls of ha
 
 For a set with fewer than `kⁿ` points the disjoint balls are taken for `max #E kⁿ` points.
 
-NOTEBOOK: there is a shorter proof, that of `FM.le_wasserstein`: the set `{d(x, E) < c / √k}` has
-measure at most `1 / 2`, with no covering argument.
+There is a shorter proof, that of `FM.le_wasserstein`: the set `{d(x, E) < c / √k}` has measure at
+most `1 / 2`, with no covering argument.
 -/
 
 public section
 
 open MeasureTheory Metric Set Bundle Filter
-open scoped ContDiff ENNReal Manifold Topology
+open scoped ContDiff ENNReal Manifold NNReal Topology
 
 namespace BetaEnsembles
 
@@ -41,39 +44,29 @@ variable {X : Type*} [MetricSpace X] [CompactSpace X] [MeasurableSpace X] [Borel
   {V : Measure X} [IsFiniteMeasure V]
 
 omit [MeasurableSpace X] [BorelSpace X] in
-/-- A compact metric space has a finite maximal `δ`-separated set: its points are at distance at
-least `δ` of each other and every point is at distance less than `δ` of one of them. -/
-private lemma exists_maximal_separated {δ : ℝ} (hδ : 0 < δ) : ∃ F : Finset X,
-    (F : Set X).Pairwise (fun a b ↦ δ ≤ dist a b) ∧ ∀ x, ∃ y ∈ F, dist x y < δ := by
-  classical
-  obtain ⟨t, -, ht, hcov⟩ := finite_cover_balls_of_compact (isCompact_univ (X := X)) (half_pos hδ)
-  have hch : ∀ x : X, ∃ c ∈ t, dist x c < δ / 2 := fun x ↦ by
-    simpa using hcov (mem_univ x)
-  choose φ hφt hφ using hch
-  have hbound : ∀ F : Finset X, (F : Set X).Pairwise (fun a b ↦ δ ≤ dist a b) →
-      F.card ≤ ht.toFinset.card := by
-    intro F hF
-    refine Finset.card_le_card_of_injOn φ (fun x _ ↦ by simpa using hφt x) fun a ha b hb hab ↦ ?_
-    by_contra hne
-    have h1 := hF ha hb hne
-    have h2 := dist_triangle_right a b (φ a)
-    have h3 := hφ b
-    rw [← hab] at h3
-    linarith [hφ a]
-  set P : ℕ → Prop := fun m ↦ ∃ F : Finset X,
-    F.card = m ∧ (F : Set X).Pairwise (fun a b ↦ δ ≤ dist a b)
-  obtain ⟨F, hFc, hF⟩ : P (Nat.findGreatest P ht.toFinset.card) :=
-    Nat.findGreatest_spec (Nat.zero_le _) ⟨∅, rfl, by simp⟩
-  refine ⟨F, hF, fun x ↦ ?_⟩
-  by_contra! h
-  have hx : x ∉ F := fun hx ↦ (h x hx).not_gt (by simpa using hδ)
-  have hF' : ((insert x F : Finset X) : Set X).Pairwise (fun a b ↦ δ ≤ dist a b) := by
-    rw [Finset.coe_insert]
-    exact hF.insert fun y hy _ ↦ ⟨h y hy, by rw [dist_comm]; exact h y hy⟩
-  have h1 : (insert x F).card ≤ Nat.findGreatest P ht.toFinset.card :=
-    Nat.le_findGreatest (hbound _ hF') ⟨_, rfl, hF'⟩
-  rw [Finset.card_insert_of_notMem hx, hFc] at h1
-  omega
+/-- A compact metric space has a finite set of points at distance more than `δ` of each other such
+that every point is at distance at most `δ` of one of them. -/
+private lemma exists_separated_cover {δ : ℝ} (hδ : 0 < δ) : ∃ F : Finset X,
+    (F : Set X).Pairwise (fun a b ↦ δ < dist a b) ∧ ∀ x, ∃ y ∈ F, dist x y ≤ δ := by
+  lift δ to ℝ≥0 using hδ.le
+  have hδ0 : δ ≠ 0 := by exact_mod_cast hδ.ne'
+  obtain ⟨N, -, hN, hcov⟩ := exists_finite_isCover_of_isCompact (ε := δ / 2)
+    (div_ne_zero hδ0 two_ne_zero) (isCompact_univ (X := X))
+  have htop : packingNumber δ (univ : Set X) ≠ ⊤ := by
+    have h := packingNumber_two_mul_le_externalCoveringNumber (δ / 2) (univ : Set X)
+    rw [mul_div_cancel₀ δ two_ne_zero] at h
+    exact ne_top_of_le_ne_top (encard_ne_top_iff.2 hN)
+      (h.trans hcov.externalCoveringNumber_le_encard)
+  have hfin : (maximalSeparatedSet δ (univ : Set X)).Finite :=
+    encard_ne_top_iff.1 (encard_maximalSeparatedSet htop ▸ htop)
+  refine ⟨hfin.toFinset, fun a ha b hb hab ↦ ?_, fun x ↦ ?_⟩
+  · have h : (δ : ℝ≥0∞) < edist a b := isSeparated_maximalSeparatedSet
+      (hfin.mem_toFinset.1 ha) (hfin.mem_toFinset.1 hb) hab
+    rwa [eDist_nnDist, ENNReal.coe_lt_coe] at h
+  · obtain ⟨y, hy, hxy⟩ := isCover_maximalSeparatedSet htop (mem_univ x)
+    have h : edist x y ≤ δ := hxy
+    rw [eDist_nnDist, ENNReal.coe_le_coe] at h
+    exact ⟨y, hfin.mem_toFinset.2 hy, h⟩
 
 omit [BorelSpace X] [IsFiniteMeasure V] in
 /-- The covering argument: for a small `ε` there are at least `2 M` disjoint balls of radius
@@ -87,28 +80,26 @@ theorem exists_disjoint_balls {n : ℕ} (hn : 1 ≤ n) (hV : VolumeBounds V (2 *
   have : 0 < D' := lt_of_lt_of_le one_pos (le_max_right _ _)
   set t := min 1 (V.real univ / (2 * D' * C))
   have ht : 0 < t := lt_min one_pos (div_pos hV0 (by positivity))
-  refine ⟨t / 2, half_pos ht, fun k hk M hM ↦ ?_⟩
+  refine ⟨t / 4, by positivity, fun k hk M hM ↦ ?_⟩
   have hk0 : (0 : ℝ) < k := by exact_mod_cast hk
   have hsq : (0 : ℝ) < √k := Real.sqrt_pos.2 hk0
-  obtain ⟨F, hsep, hcov⟩ := exists_maximal_separated (X := X) (δ := t / √k) (div_pos ht hsq)
+  obtain ⟨F, hsep, hcov⟩ := exists_separated_cover (X := X) (δ := t / 2 / √k) (by positivity)
   refine ⟨F, ?_, fun a ha b hb hab ↦ ball_disjoint_ball ?_⟩
   swap
-  · have h := hsep ha hb hab
-    have h2 : t / 2 / √k + t / 2 / √k = t / √k := by ring
-    rwa [h2]
+  · refine le_of_eq_of_le ?_ (hsep ha hb hab).le
+    ring
   have htn : t ^ (2 * n) ≤ t := pow_le_of_le_one ht.le (min_le_left _ _) (by omega)
-  have hpow : (t / √k) ^ (2 * n) = t ^ (2 * n) / (k : ℝ) ^ n := by
-    rw [div_pow, pow_mul √(k : ℝ), Real.sq_sqrt hk0.le]
   have hkn : (0 : ℝ) < (k : ℝ) ^ n := by positivity
   have hcover : V.real univ ≤ F.card * (C * (t ^ (2 * n) / (k : ℝ) ^ n)) := by
     have hU : (univ : Set X) = ⋃ y ∈ F, ball y (t / √k) := by
       refine (eq_univ_of_forall fun x ↦ ?_).symm
       obtain ⟨y, hy, hxy⟩ := hcov x
-      exact mem_biUnion hy hxy
+      exact mem_biUnion hy (hxy.trans_lt (div_lt_div_of_pos_right (half_lt_self ht) hsq))
     calc V.real univ ≤ ∑ y ∈ F, V.real (ball y (t / √k)) :=
           hU ▸ measureReal_biUnion_finset_le F _
       _ ≤ ∑ _y ∈ F, C * (t ^ (2 * n) / (k : ℝ) ^ n) :=
-          Finset.sum_le_sum fun y _ ↦ hpow ▸ hball y _ (div_pos ht hsq).le
+          Finset.sum_le_sum fun y _ ↦
+            FM.DensityAux.div_sqrt_pow t k n ▸ hball y _ (div_pos ht hsq).le
       _ = _ := by rw [Finset.sum_const, nsmul_eq_mul]
   have hsmall : t * (2 * D' * C) ≤ V.real univ :=
     (le_div_iff₀ (by positivity)).1 (min_le_right _ _)
@@ -165,7 +156,7 @@ private lemma le_integral_mul_infDist {n : ℕ} {g : X → ℝ} (hg : Continuous
   have hr0 : 0 < r := div_pos (half_pos hε) hsq
   have h2r : ε / √k = 2 * r := by rw [hr]; ring
   classical
-  set F' := F.filter fun y ↦ Disjoint (E : Set X) (ball y (ε / √k)) with hF'
+  set F' := F.filter fun y ↦ Disjoint (E : Set X) (ball y (ε / √k))
   have hF'card : M ≤ F'.card := by
     have hbad : (F.filter fun y ↦ ¬ Disjoint (E : Set X) (ball y (ε / √k))).card ≤ E.card := by
       have hex : ∀ y ∈ F.filter fun y ↦ ¬ Disjoint (E : Set X) (ball y (ε / √k)),
@@ -176,14 +167,14 @@ private lemma le_integral_mul_infDist {n : ℕ} {g : X → ℝ} (hg : Continuous
       by_contra hne'
       exact disjoint_left.1 (hdisj (Finset.mem_filter.1 ha).1 (Finset.mem_filter.1 hb).1 hne')
         (heb a ha) (hab ▸ heb b hb)
-    have := F.card_filter_add_card_filter_not fun y ↦ Disjoint (E : Set X) (ball y (ε / √k))
-    rw [← hF'] at *
+    have h : F'.card + _ = F.card :=
+      F.card_filter_add_card_filter_not fun y ↦ Disjoint (E : Set X) (ball y (ε / √k))
     omega
   set f : X → ℝ := fun x ↦ infDist x (E : Set X)
   have hfl : LipschitzWith 1 f := lipschitz_infDist_pt _
   have hf0 : ∀ x, 0 ≤ f x := fun _ ↦ infDist_nonneg
   have hfg : Integrable (fun x ↦ g x * f x) V :=
-    (hg.mul hfl.continuous).integrable_of_hasCompactSupport (.of_compactSpace _)
+    (hg.mul hfl.continuous).integrable_of_compactSpace
   have hballs : ∀ y ∈ F', g₀ * r * (c * r ^ (2 * n)) ≤ ∫ x in ball y r, g x * f x ∂V := by
     intro y hy
     have hfar : ∀ x ∈ ball y r, r ≤ f x := fun x hx ↦ by
@@ -214,8 +205,7 @@ private lemma le_integral_mul_infDist {n : ℕ} {g : X → ℝ} (hg : Continuous
   refine le_trans ?_ (Finset.card_nsmul_le_sum F' _ _ hballs)
   have hMk : (k : ℝ) ^ n ≤ F'.card := by
     exact_mod_cast hkM.trans hF'card
-  have hrn : r ^ (2 * n) = (ε / 2) ^ (2 * n) / (k : ℝ) ^ n := by
-    rw [hr, div_pow _ √(k : ℝ), pow_mul √(k : ℝ), Real.sq_sqrt hk0.le]
+  have hrn : r ^ (2 * n) = (ε / 2) ^ (2 * n) / (k : ℝ) ^ n := FM.DensityAux.div_sqrt_pow _ k n
   rw [nsmul_eq_mul]
   refine le_trans (le_of_eq ?_) (mul_le_mul_of_nonneg_right hMk
     (mul_nonneg (mul_pos hg₀ hr0).le (mul_nonneg hc (pow_nonneg hr0.le _))))
@@ -229,7 +219,6 @@ theorem le_wasserstein_pointMeasure {n : ℕ} (hn : 1 ≤ n) (hV : VolumeBounds 
     ∃ c : ℝ, 0 < c ∧ ∀ k : ℕ, 1 ≤ k → ∀ E : Finset X, E.Nonempty →
       (E.card : ℝ) ≤ D * (k : ℝ) ^ n → ENNReal.ofReal (c / √k) ≤
         wasserstein (pointMeasure E) (V.withDensity fun x ↦ ENNReal.ofReal (g x)) := by
-  have hgi : Integrable g V := hg.integrable_of_hasCompactSupport (.of_compactSpace _)
   have hne : Nonempty X := by
     by_contra h
     rw [not_nonempty_iff] at h
@@ -271,23 +260,17 @@ theorem le_wasserstein_pointMeasure {n : ℕ} (hn : 1 ≤ n) (hV : VolumeBounds 
     simp only [pointMeasure, _root_.smul_apply, _root_.sum_apply,
       measure_univ, Finset.sum_const, nsmul_eq_mul, mul_one, smul_eq_mul]
     exact ENNReal.inv_mul_cancel h0 (ENNReal.natCast_ne_top _)
-  have : IsProbabilityMeasure (V.withDensity fun x ↦ ENNReal.ofReal (g x)) := by
-    constructor
-    rw [withDensity_apply _ .univ, Measure.restrict_univ,
-      ← ofReal_integral_eq_lintegral_ofReal hgi (ae_of_all _ fun x ↦ (hg0 x).le), hg1,
-      ENNReal.ofReal_one]
+  have hg0' : 0 ≤ᵐ[V] g := ae_of_all _ fun x ↦ (hg0 x).le
+  have := TauCeti.MeasureTheory.isProbabilityMeasure_withDensity_ofReal hg0' hg1
   have hzero : ∫ x, f x ∂(pointMeasure E) = 0 := by
-    have hint : ∀ a ∈ E, Integrable f (Measure.dirac a) := fun a _ ↦
-      hfl.continuous.integrable_of_hasCompactSupport (.of_compactSpace _)
-    rw [pointMeasure, integral_smul_measure, integral_finsetSum_measure hint,
+    rw [pointMeasure, integral_smul_measure,
+      integral_finsetSum_measure fun _ _ ↦ hfl.continuous.integrable_of_compactSpace,
       Finset.sum_eq_zero, smul_zero]
     intro a ha
     rw [integral_dirac]
     exact infDist_zero_of_mem (Finset.mem_coe.2 ha)
-  have hν : ∫ x, f x ∂(V.withDensity fun x ↦ ENNReal.ofReal (g x)) = ∫ x, g x * f x ∂V := by
-    rw [integral_withDensity_eq_integral_toReal_smul hg.measurable.ennreal_ofReal
-      (ae_of_all _ fun _ ↦ ENNReal.ofReal_lt_top)]
-    simp only [ENNReal.toReal_ofReal (hg0 _).le, smul_eq_mul]
+  have hν : ∫ x, f x ∂(V.withDensity fun x ↦ ENNReal.ofReal (g x)) = ∫ x, g x * f x ∂V :=
+    TauCeti.MeasureTheory.integral_withDensity_ofReal hg.measurable.aemeasurable hg0' f
   rw [wasserstein_eq_iSup]
   refine le_trans (ENNReal.ofReal_le_ofReal ?_) (le_iSup₂ (f := fun (f : X → ℝ)
     (_ : LipschitzWith 1 f) ↦ ENNReal.ofReal |∫ x, f x ∂(pointMeasure E) -

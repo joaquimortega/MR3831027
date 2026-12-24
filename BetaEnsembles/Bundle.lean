@@ -10,8 +10,10 @@ public import BetaEnsembles.Expectation
 public import FeketeManifolds.Geometry.Positive
 public import FeketeManifolds.Geometry.Volume
 public import FeketeManifolds.Model.Bergman
-import Mathlib.Analysis.Complex.ExponentialBounds
 import FeketeManifolds.Abstract.Density
+import FeketeManifolds.Abstract.Wasserstein
+import TauCeti.MeasureTheory.Integral.Bochner.WithDensity
+import TauCeti.MeasureTheory.Integral.ContinuousMap
 
 /-!
 # Positive line bundles: Theorem 1.2 and Corollary 3.1
@@ -42,6 +44,13 @@ in unit vectors of the fibres. -/
 def sectionSpace {n : ℕ} {X : Type*} [MetricSpace X] [ChartedSpace (Cn n) X]
     (L : HermitianLineBundle n X) : Submodule ℂ (X → ℂ) :=
   L.sections.map L.valₗ
+
+/-- The isomorphism `s ↦ L.val s` of the holomorphic sections with `sectionSpace L`. -/
+private def sectionEquiv {n : ℕ} {X : Type*} [MetricSpace X] [ChartedSpace (Cn n) X]
+    (L : HermitianLineBundle n X) : L.sections ≃ₗ[ℂ] sectionSpace L :=
+  (LinearEquiv.ofInjective (L.valₗ.domRestrict L.sections) fun s t h ↦
+    Subtype.ext (L.injOn_val s.property t.property h)).trans
+      (LinearEquiv.ofEq _ _ (LinearMap.range_domRestrict _ _))
 
 section Kernel
 
@@ -95,6 +104,32 @@ theorem bergmanMeasure_smul_measure (hH : FM.IsSectionSpace H) {c : ℝ≥0∞} 
   rw [bergmanMeasure, bergmanMeasure, hd, withDensity_smul _ hm, withDensity_smul_measure,
     smul_smul, ENNReal.inv_mul_cancel hc0 hc, one_smul]
 
+omit [CompactSpace X] [BorelSpace X] in
+/-- The normalized measure charges every nonempty open set. -/
+private lemma isOpenPosMeasure_normalize : (normalize V).IsOpenPosMeasure :=
+  Measure.isOpenPosMeasure_smul _ (ENNReal.inv_ne_zero.2 (measure_ne_top V univ))
+
+variable [Nonempty X]
+
+omit [CompactSpace X] [BorelSpace X] in
+/-- The normalized measure is a probability measure. -/
+private lemma isProbabilityMeasure_normalize : IsProbabilityMeasure (normalize V) :=
+  have : NeZero V := ⟨Measure.measure_univ_pos.1 (isOpen_univ.measure_pos V univ_nonempty)⟩
+  isProbabilityMeasureSMul
+
+/-- The Bergman kernel for the normalized measure. -/
+private lemma norm_kernel_normalize (hH : FM.IsSectionSpace H) (x y : X) :
+    ‖kernel (normalize V) H x y‖ = V.real univ * ‖kernel V H x y‖ := by
+  rw [normalize, kernel_smul_measure hH (ENNReal.inv_ne_zero.2 (measure_ne_top V univ))
+    (ENNReal.inv_ne_top.2 (isOpen_univ.measure_pos V univ_nonempty).ne'), norm_mul]
+  simp [Measure.real]
+
+/-- The Bergman measure for the normalized measure. -/
+private lemma bergmanMeasure_normalize (hH : FM.IsSectionSpace H) :
+    bergmanMeasure (normalize V) H = bergmanMeasure V H :=
+  bergmanMeasure_smul_measure hH (ENNReal.inv_ne_zero.2 (measure_ne_top V univ))
+    (ENNReal.inv_ne_top.2 (isOpen_univ.measure_pos V univ_nonempty).ne')
+
 end Kernel
 
 section Aux
@@ -105,8 +140,9 @@ variable {X : Type*} [MetricSpace X] [CompactSpace X] [MeasurableSpace X] [Borel
 
 open FM
 
--- copied from `FeketeManifolds/Abstract/Wasserstein.lean` (MR3459956), where it is private
-/-- The pointwise comparison of `N⁻¹ Π(y, y)` with the limit density, from (34) and (41). -/
+-- Copied from `FeketeManifolds/Abstract/Wasserstein.lean` (MR3459956), where it is private.
+/-- The pointwise comparison of `N⁻¹ |K(y, y)|` with the limit density, from the asymptotics of the
+Bergman kernel on the diagonal and of the dimension. -/
 private lemma exists_abs_bergman_div_finrank_sub_le [Nonempty X] (hP : S.IsPositive V n β)
     {ν : Measure X} (hν : ν = V.withDensity fun x ↦ ENNReal.ofReal (β x / criticalDensity n))
     (hm : 0 < ν.real univ) :
@@ -179,8 +215,6 @@ private lemma exists_bergmanMeasure_close [Nonempty X] (hP : S.IsPositive V n β
         |(bergmanMeasure V (S.H k)).real A - (normalize ν).real A| ≤ C / √k) ∧
       wasserstein (bergmanMeasure V (S.H k)) (normalize ν) ≤ ENNReal.ofReal (C / √k) := by
   have hcrit : 0 < criticalDensity n := DensityAux.crit_pos n
-  have hint : ∀ {f : X → ℝ}, Continuous f → Integrable f V := fun hf ↦
-    hf.integrable_of_hasCompactSupport (.of_compactSpace _)
   have hβc : Continuous fun x ↦ β x / criticalDensity n := hP.continuous.div_const _
   have hβ0 : ∀ x, 0 < β x / criticalDensity n := fun x ↦ div_pos (hP.pos x) hcrit
   set m := ∫ x, β x / criticalDensity n ∂V with hm
@@ -189,7 +223,8 @@ private lemma exists_bergmanMeasure_close [Nonempty X] (hP : S.IsPositive V n β
       (fun x ↦ (hβ0 x).le) (hβ0 (Classical.arbitrary X)).ne'
   have hνu : ν univ = ENNReal.ofReal m := by
     rw [hν, withDensity_apply _ .univ, Measure.restrict_univ, hm,
-      ofReal_integral_eq_lintegral_ofReal (hint hβc) (ae_of_all _ fun x ↦ (hβ0 x).le)]
+      ofReal_integral_eq_lintegral_ofReal hβc.integrable_of_compactSpace
+        (ae_of_all _ fun x ↦ (hβ0 x).le)]
   have hνr : ν.real univ = m := by rw [measureReal_def, hνu, ENNReal.toReal_ofReal hm0.le]
   set g : X → ℝ := fun x ↦ β x / (criticalDensity n * m) with hg
   have hgc : Continuous g := hP.continuous.div_const _
@@ -208,14 +243,11 @@ private lemma exists_bergmanMeasure_close [Nonempty X] (hP : S.IsPositive V n β
     change _ = ENNReal.ofReal (β x / (criticalDensity n * m))
     rw [← div_div, inv_mul_eq_div]
   have hreal : ∀ {f : X → ℝ}, Continuous f → (∀ x, 0 ≤ f x) → ∀ A : Set X, MeasurableSet A →
-      (V.withDensity fun x ↦ ENNReal.ofReal (f x)).real A = ∫ x in A, f x ∂V := by
-    intro f hf hf0 A hA
-    rw [measureReal_def, withDensity_apply _ hA,
-      ← ofReal_integral_eq_lintegral_ofReal (hint hf).integrableOn (ae_of_all _ hf0),
-      ENNReal.toReal_ofReal (integral_nonneg hf0)]
-  refine ⟨⟨?_⟩, ?_⟩
-  · rw [hνn, withDensity_apply _ .univ, Measure.restrict_univ,
-      ← ofReal_integral_eq_lintegral_ofReal (hint hgc) (ae_of_all _ hg0), hg1, ENNReal.ofReal_one]
+      (V.withDensity fun x ↦ ENNReal.ofReal (f x)).real A = ∫ x in A, f x ∂V :=
+    fun hf hf0 A hA ↦ TauCeti.MeasureTheory.measureReal_withDensity_ofReal (ae_of_all _ hf0)
+      hA.nullMeasurableSet hf.measurable.aemeasurable
+  refine ⟨hνn ▸ TauCeti.MeasureTheory.isProbabilityMeasure_withDensity_ofReal
+    (ae_of_all _ hg0) hg1, ?_⟩
   obtain ⟨C, -, k₀, -, h⟩ := exists_abs_bergman_div_finrank_sub_le hP hν (hνr ▸ hm0)
   set D := diam (univ : Set X)
   have hD : 0 ≤ D := diam_nonneg
@@ -232,7 +264,7 @@ private lemma exists_bergmanMeasure_close [Nonempty X] (hP : S.IsPositive V n β
   have hfg : ∀ y, |f y - g y| ≤ C / √k := fun y ↦ by
     have := hpt y
     rwa [hνr] at this
-  have hi : Integrable (fun y ↦ |f y - g y|) V := hint (hfc.sub hgc).abs
+  have hi : Integrable (fun y ↦ |f y - g y|) V := (hfc.sub hgc).abs.integrable_of_compactSpace
   have hL1 : ∫ y, |f y - g y| ∂V ≤ C * V.real univ / √k := by
     refine (integral_mono hi (integrable_const _) hfg).trans_eq ?_
     rw [integral_const, smul_eq_mul]
@@ -240,7 +272,8 @@ private lemma exists_bergmanMeasure_close [Nonempty X] (hP : S.IsPositive V n β
   have hb : bergmanMeasure V (S.H k) = V.withDensity fun x ↦ ENNReal.ofReal (f x) := rfl
   refine ⟨fun A hA ↦ ?_, ?_⟩
   · rw [hb, hνn, hreal hfc hf0 A hA, hreal hgc hg0 A hA,
-      ← integral_sub (hint hfc).integrableOn (hint hgc).integrableOn]
+      ← integral_sub hfc.integrable_of_compactSpace.integrableOn
+        hgc.integrable_of_compactSpace.integrableOn]
     refine (abs_integral_le_integral_abs.trans (setIntegral_le_integral hi
       (ae_of_all _ fun _ ↦ abs_nonneg _))).trans (hL1.trans ?_)
     exact div_le_div_of_nonneg_right (le_max_left _ _) (Real.sqrt_nonneg _)
@@ -265,14 +298,21 @@ omit [CompactSpace X] [Nonempty X] [IsManifold 𝓘(ℂ, Cn n) ∞ X] [IsManifol
   [RiemannianBundle (fun x : X ↦ TangentSpace 𝓘(ℝ, Cn n) x)]
   [IsContMDiffRiemannianBundle 𝓘(ℝ, Cn n) ∞ (Cn n) (fun x : X ↦ TangentSpace 𝓘(ℝ, Cn n) x)]
   [IsRiemannianManifold 𝓘(ℝ, Cn n) X] [MeasurableSpace X] [BorelSpace X] in
--- copied from `finrank_system` of `FeketeManifolds/Main.lean` (MR3459956), where it is private
 /-- The space of the functions `L.val s` has the dimension of the space of sections. -/
 private lemma finrank_sectionSpace (L : HermitianLineBundle n X) :
-    finrank ℂ (sectionSpace L) = finrank ℂ L.sections := by
-  have hinj : Function.Injective (L.valₗ.domRestrict L.sections) := fun s t h ↦
-    Subtype.ext (L.injOn_val s.property t.property h)
-  exact ((LinearEquiv.ofInjective _ hinj).trans
-    (LinearEquiv.ofEq _ _ (LinearMap.range_domRestrict _ _))).finrank_eq.symm
+    finrank ℂ (sectionSpace L) = finrank ℂ L.sections :=
+  (sectionEquiv L).finrank_eq.symm
+
+omit [Nonempty X] in
+/-- The powers of a positive bundle form a positive system, and `(i∂∂̄φ)ⁿ` has a density with
+respect to the volume. -/
+private lemma exists_isPositive (hV : IsVolume n V) (hL : L.IsPositive) :
+    ∃ β : X → ℝ, L.system.IsPositive V n β ∧ ∀ ν : Measure X, L.IsCurvatureMeasure ν →
+      ν = V.withDensity fun x ↦ ENNReal.ofReal (β x / FM.criticalDensity n) := by
+  have := hV.isFiniteMeasure
+  have := hV.isOpenPosMeasure
+  obtain ⟨𝓜, -, hPk, -, hD⟩ := hL.exists_localModel hV
+  exact ⟨_, 𝓜.isPositive hPk (hL.kernel_decay hV), hD⟩
 
 /-- `N_k = c kⁿ + O(k^{n-1/2})` with `c = (2π)⁻ⁿ (n!)⁻¹ ∫ (i∂∂̄φ)ⁿ = c₁(L)ⁿ / n!` (p. 378).
 The paper quotes the better error `O(k^{n-1})`, which is not needed. -/
@@ -283,8 +323,7 @@ theorem finrank_sections_asymptotics (hV : IsVolume n V) (hL : L.IsPositive)
         ν.real univ / ((2 * Real.pi) ^ n * n.factorial) * (k : ℝ) ^ n| ≤ C * (k : ℝ) ^ n / √k := by
   have := hV.isFiniteMeasure
   have := hV.isOpenPosMeasure
-  obtain ⟨𝓜, -, hPk, -, hD⟩ := hL.exists_localModel hV
-  have hP := 𝓜.isPositive hPk (hL.kernel_decay hV)
+  obtain ⟨β, hP, hD⟩ := exists_isPositive hV hL
   have hν' := hD ν hν
   have : IsFiniteMeasure ν :=
     ⟨(FM.DensityAux.measure_ne_top hP hν' univ).lt_top⟩
@@ -313,14 +352,10 @@ theorem bergmanMeasure_sub_le (hV : IsVolume n V) (hL : L.IsPositive)
         C / √k := by
   have := hV.isFiniteMeasure
   have := hV.isOpenPosMeasure
-  have h0 : V univ ≠ 0 := (isOpen_univ.measure_pos V univ_nonempty).ne'
-  have ht : V univ ≠ ⊤ := measure_ne_top _ _
-  obtain ⟨𝓜, -, hPk, -, hD⟩ := hL.exists_localModel hV
-  have hP := 𝓜.isPositive hPk (hL.kernel_decay hV)
+  obtain ⟨β, hP, hD⟩ := exists_isPositive hV hL
   obtain ⟨-, C, k₀, h⟩ := exists_bergmanMeasure_close hP (hD ν hν)
   refine ⟨C, k₀, fun k hk A hA ↦ ?_⟩
-  rw [normalize, bergmanMeasure_smul_measure (V := V) (H := sectionSpace (L.pow k))
-    (L.system.isSectionSpace k) (ENNReal.inv_ne_zero.2 ht) (ENNReal.inv_ne_top.2 h0)]
+  rw [bergmanMeasure_normalize (H := sectionSpace (L.pow k)) (L.pow k).isSectionSpace]
   exact (h k hk).1 A hA
 
 /-- The off-diagonal estimate (2.3), p. 385. -/
@@ -330,30 +365,23 @@ theorem norm_kernel_le (hV : IsVolume n V) (hL : L.IsPositive) :
         C * finrank ℂ (L.pow k).sections * Real.exp (-c * √k * dist x y) := by
   have := hV.isFiniteMeasure
   have := hV.isOpenPosMeasure
-  have h0 : V univ ≠ 0 := (isOpen_univ.measure_pos V univ_nonempty).ne'
-  have ht : V univ ≠ ⊤ := measure_ne_top _ _
-  obtain ⟨𝓜, -, hPk, -, -⟩ := hL.exists_localModel hV
-  have hP := 𝓜.isPositive hPk (hL.kernel_decay hV)
+  obtain ⟨β, hP, -⟩ := exists_isPositive hV hL
   obtain ⟨c, C, hc, hC, k₀, -, h⟩ := hP.decay
   obtain ⟨c', C', hc', -, k₁, -, h'⟩ := hP.diag
-  have hv : (0 : ℝ) < (V univ).toReal := ENNReal.toReal_pos h0 ht
   refine ⟨c, C / c', max k₀ k₁, hc, fun k hk x y ↦ ?_⟩
-  have hS : FM.IsSectionSpace (sectionSpace (L.pow k)) := L.system.isSectionSpace k
-  have hN : c' * (k : ℝ) ^ n * (V univ).toReal ≤ finrank ℂ (L.pow k).sections := by
+  have hS : FM.IsSectionSpace (sectionSpace (L.pow k)) := (L.pow k).isSectionSpace
+  have hN : c' * (k : ℝ) ^ n * V.real univ ≤ finrank ℂ (L.pow k).sections := by
     rw [← finrank_sectionSpace, ← FM.integral_norm_kernel_self (V := V) hS]
-    calc _ = ∫ _x, c' * (k : ℝ) ^ n ∂V := by simp [mul_comm, Measure.real]
+    calc _ = ∫ _x, c' * (k : ℝ) ^ n ∂V := by simp [mul_comm]
       _ ≤ _ := integral_mono (integrable_const _)
-        (((FM.continuous_norm_kernel hS).comp (continuous_id.prodMk
-          continuous_id)).integrable_of_hasCompactSupport (.of_compactSpace _))
+        ((FM.continuous_norm_kernel hS).comp (continuous_id.prodMk
+          continuous_id)).integrable_of_compactSpace
         fun x ↦ (h' k ((le_max_right _ _).trans hk) x).1
-  rw [normalize, kernel_smul_measure hS (ENNReal.inv_ne_zero.2 ht) (ENNReal.inv_ne_top.2 h0),
-    norm_mul]
+  rw [norm_kernel_normalize hS]
   have h1 : ‖kernel V (sectionSpace (L.pow k)) x y‖ ≤
       C * (k : ℝ) ^ n * Real.exp (-c * √k * dist x y) := h k ((le_max_left _ _).trans hk) x y
-  have : ‖((((V univ)⁻¹).toReal : ℂ))⁻¹‖ = (V univ).toReal := by simp
-  rw [this]
-  calc _ ≤ (V univ).toReal * (C * (k : ℝ) ^ n * Real.exp (-c * √k * dist x y)) := by gcongr
-    _ = C / c' * (c' * (k : ℝ) ^ n * (V univ).toReal) * Real.exp (-c * √k * dist x y) := by
+  calc _ ≤ V.real univ * (C * (k : ℝ) ^ n * Real.exp (-c * √k * dist x y)) := by gcongr
+    _ = C / c' * (c' * (k : ℝ) ^ n * V.real univ) * Real.exp (-c * √k * dist x y) := by
       field_simp
     _ ≤ _ := by gcongr
 
@@ -364,30 +392,19 @@ theorem integral_dist_mul_norm_kernel_le (hn : 1 ≤ n) (hV : IsVolume n V) (hL 
         C / √k := by
   have := hV.isFiniteMeasure
   have := hV.isOpenPosMeasure
-  have h0 : V univ ≠ 0 := (isOpen_univ.measure_pos V univ_nonempty).ne'
-  have ht : V univ ≠ ⊤ := measure_ne_top _ _
-  obtain ⟨𝓜, -, hPk, -, -⟩ := hL.exists_localModel hV
-  have hP := 𝓜.isPositive hPk (hL.kernel_decay hV)
+  obtain ⟨β, hP, -⟩ := exists_isPositive hV hL
   obtain ⟨C, -, k₀, -, h⟩ := FM.integral_dist_mul_kernel_le (hV.volumeBounds hn) hP
   refine ⟨C, k₀, fun k hk y ↦ (le_of_eq ?_).trans (h k hk y)⟩
-  have hs : sectionSpace (L.pow k) = L.system.H k := rfl
-  rw [hs, normalize, integral_smul_measure, smul_eq_mul, ← integral_const_mul]
+  have hv : V.real univ ≠ 0 :=
+    (measureReal_ne_zero_iff).2 (isOpen_univ.measure_ne_zero V univ_nonempty)
+  have hS : FM.IsSectionSpace (sectionSpace (L.pow k)) := (L.pow k).isSectionSpace
+  simp only [norm_kernel_normalize hS, mul_left_comm (dist _ _)]
+  rw [integral_const_mul, normalize, integral_smul_measure, ENNReal.toReal_inv, smul_eq_mul,
+    ← measureReal_def, mul_inv_cancel_left₀ hv]
   refine integral_congr_ae (.of_forall fun x ↦ ?_)
   simp only
-  rw [kernel_smul_measure (L.system.isSectionSpace k) (ENNReal.inv_ne_zero.2 ht)
-    (ENNReal.inv_ne_top.2 h0), dist_comm, ← FM.conj_kernel, norm_mul, RCLike.norm_conj]
-  have : (0 : ℝ) < (V univ).toReal := ENNReal.toReal_pos h0 ht
-  simp [abs_of_pos this]
-  field_simp
-
-omit [IsManifold 𝓘(ℂ, Cn n) ∞ X] [IsRiemannianManifold 𝓘(ℝ, Cn n) X] in
-/-- The normalized volume is a probability measure. -/
-private lemma isProbabilityMeasure_normalize_volume (hV : IsVolume n V) :
-    IsProbabilityMeasure (normalize V) := by
-  have := hV.isFiniteMeasure
-  have := hV.isOpenPosMeasure
-  have : NeZero V := ⟨Measure.measure_univ_pos.1 (isOpen_univ.measure_pos V univ_nonempty)⟩
-  exact isProbabilityMeasureSMul
+  rw [dist_comm, ← FM.conj_kernel, RCLike.norm_conj]
+  rfl
 
 /-- **Theorem 1.2** (p. 380). The expected Kantorovich–Vaserstein distance from the empirical
 measure of the `β`-ensemble of `Lᵏ` to the equilibrium measure is at most `C / √k`. The constant is
@@ -401,12 +418,9 @@ theorem theorem1_2 (hn : 1 ≤ n) (hV : IsVolume n V) (hL : L.IsPositive)
           ∂(bundleEnsemble (L.pow k) (normalize V) b β) ≤ ENNReal.ofReal (C / √k) := by
   have := hV.isFiniteMeasure
   have := hV.isOpenPosMeasure
-  have := isProbabilityMeasure_normalize_volume hV
-  have : (normalize V).IsOpenPosMeasure :=
-    Measure.isOpenPosMeasure_smul _ (ENNReal.inv_ne_zero.2 (measure_ne_top V univ))
-  have h0 : V univ ≠ 0 := (isOpen_univ.measure_pos V univ_nonempty).ne'
-  obtain ⟨𝓜, -, hPk, -, hD⟩ := hL.exists_localModel hV
-  have hP := 𝓜.isPositive hPk (hL.kernel_decay hV)
+  have := isProbabilityMeasure_normalize (V := V)
+  have := isOpenPosMeasure_normalize (V := V)
+  obtain ⟨β₀, hP, hD⟩ := exists_isPositive hV hL
   obtain ⟨hprob, C₂, k₂, h₂⟩ := exists_bergmanMeasure_close hP (hD ν hν)
   obtain ⟨C₁, k₁, h₁⟩ := integral_dist_mul_norm_kernel_le hn hV hL
   set k₀ := max k₁ k₂
@@ -414,11 +428,7 @@ theorem theorem1_2 (hn : 1 ≤ n) (hV : IsVolume n V) (hL : L.IsPositive)
   refine ⟨max (max C₁ 0 + max C₂ 0) (Δ * √k₀), fun β hβ k hk hN b ↦ ?_⟩
   have hsq : 0 < √(k : ℝ) := Real.sqrt_pos.2 (by exact_mod_cast hk)
   have hS : FM.IsSectionSpace (sectionSpace (L.pow k)) := (L.pow k).isSectionSpace
-  have hinj : Function.Injective ((L.pow k).valₗ.domRestrict (L.pow k).sections) := fun s t h ↦
-    Subtype.ext ((L.pow k).injOn_val s.property t.property h)
-  let e : (L.pow k).sections ≃ₗ[ℂ] sectionSpace (L.pow k) :=
-    (LinearEquiv.ofInjective _ hinj).trans
-      (LinearEquiv.ofEq _ _ (LinearMap.range_domRestrict _ _))
+  let e := sectionEquiv (L.pow k)
   have hlaw : bundleEnsemble (L.pow k) (normalize V) b β =
       betaEnsemble (normalize V) (fun i ↦ (b.map e i : X → ℂ)) β := rfl
   rw [hlaw]
@@ -437,13 +447,9 @@ theorem theorem1_2 (hn : 1 ≤ n) (hV : IsVolume n V) (hL : L.IsPositive)
   have := isProbabilityMeasure_bergmanMeasure (V := normalize V) hS hN'
   have hmean := lintegral_wasserstein_bergmanMeasure_le (V := normalize V) hS (b.map e) hN hβ
     (h₁ k ((le_max_left _ _).trans hkk))
-  have hbm : bergmanMeasure (normalize V) (sectionSpace (L.pow k)) =
-      bergmanMeasure V (sectionSpace (L.pow k)) :=
-    bergmanMeasure_smul_measure hS (ENNReal.inv_ne_zero.2 (measure_ne_top _ _))
-      (ENNReal.inv_ne_top.2 h0)
   have hW : wasserstein (bergmanMeasure (normalize V) (sectionSpace (L.pow k))) (normalize ν) ≤
       ENNReal.ofReal (C₂ / √k) := by
-    rw [hbm]
+    rw [bergmanMeasure_normalize hS]
     exact (h₂ k ((le_max_right _ _).trans hkk)).2
   refine (lintegral_mono fun x ↦ (wasserstein_triangle (empiricalMeasure x)
     (bergmanMeasure (normalize V) (sectionSpace (L.pow k))) (normalize ν)).trans
@@ -469,18 +475,12 @@ theorem corollary3_1_sqrt_log (hn : 1 ≤ n) (hV : IsVolume n V) (hL : L.IsPosit
       ENNReal.ofReal (if n = 1 then C * √(Real.log k) / √k else C / √k) := by
   have := hV.isFiniteMeasure
   have := hV.isOpenPosMeasure
-  have := isProbabilityMeasure_normalize_volume hV
-  have : (normalize V).IsOpenPosMeasure :=
-    Measure.isOpenPosMeasure_smul _ (ENNReal.inv_ne_zero.2 (measure_ne_top V univ))
-  obtain ⟨𝓜, -, hPk, -, hD⟩ := hL.exists_localModel hV
-  have hP := 𝓜.isPositive hPk (hL.kernel_decay hV)
+  have := isProbabilityMeasure_normalize (V := V)
+  have := isOpenPosMeasure_normalize (V := V)
+  obtain ⟨β₀, hP, hD⟩ := exists_isPositive hV hL
   obtain ⟨hprob, -⟩ := exists_bergmanMeasure_close hP (hD ν hν)
   have hS : ∀ k, FM.IsSectionSpace (sectionSpace (L.pow k)) := fun k ↦ (L.pow k).isSectionSpace
-  have hinj : ∀ k, Function.Injective ((L.pow k).valₗ.domRestrict (L.pow k).sections) :=
-    fun k s t h ↦ Subtype.ext ((L.pow k).injOn_val s.property t.property h)
-  let e : ∀ k, (L.pow k).sections ≃ₗ[ℂ] sectionSpace (L.pow k) := fun k ↦
-    (LinearEquiv.ofInjective _ (hinj k)).trans
-      (LinearEquiv.ofEq _ _ (LinearMap.range_domRestrict _ _))
+  let e := fun k ↦ sectionEquiv (L.pow k)
   have hP2 : ∀ k, IsProbabilityMeasure (bundleEnsemble (L.pow k) (normalize V) (b k) 2) :=
     fun k ↦ isProbabilityMeasure_betaEnsemble (V := normalize V) (hS k) ((b k).map (e k)) two_pos
   obtain ⟨hm, -, C₀, k₁, hasym⟩ := finrank_sections_asymptotics hV hL hν
@@ -537,18 +537,7 @@ theorem corollary3_1_of_eq_one (hn : n = 1) (hV : IsVolume n V) (hL : L.IsPositi
     ∃ C : ℝ, ∀ᵐ a ∂Q, ∀ᶠ k : ℕ in atTop, wasserstein (empiricalMeasure (x k a)) (normalize ν) ≤
       ENNReal.ofReal (C * Real.log k / √k) := by
   obtain ⟨C, h⟩ := corollary3_1_sqrt_log hn.ge hV hL hν b hx hlaw
-  refine ⟨|C|, ?_⟩
-  filter_upwards [h] with a ha
-  filter_upwards [ha, eventually_ge_atTop 3] with k hk h3
-  have h3' : (3 : ℝ) ≤ k := by exact_mod_cast h3
-  have hlog : 1 ≤ Real.log k := by
-    rw [Real.le_log_iff_exp_le (by linarith)]
-    exact Real.exp_one_lt_three.le.trans h3'
-  have hsqrt : √(Real.log k) ≤ Real.log k :=
-    Real.sqrt_le_iff.2 ⟨zero_le_one.trans hlog, le_self_pow₀ hlog two_ne_zero⟩
-  rw [ite_eq_left hn] at hk
-  refine hk.trans (ENNReal.ofReal_le_ofReal (div_le_div_of_nonneg_right ?_ (Real.sqrt_nonneg _)))
-  exact mul_le_mul (le_abs_self C) hsqrt (Real.sqrt_nonneg _) (abs_nonneg _)
+  exact exists_ae_eventually_le_log ⟨C, by simpa only [ite_eq_left hn] using h⟩
 
 end Main
 

@@ -7,6 +7,7 @@ module
 
 public import BetaEnsembles.Expectation
 public import BetaEnsembles.Sphere.Stereographic
+import TauCeti.MeasureTheory.Integral.ContinuousMap
 
 /-!
 # The sections on the sphere (p. 379–380, p. 385)
@@ -41,28 +42,13 @@ def homogOne (P : S2) : ℂ :=
     ((P : EuclideanSpace ℝ (Fin 3)) 0 + (P : EuclideanSpace ℝ (Fin 3)) 1 * Complex.I) /
       (2 * homogTwo P)
 
-private theorem coord_le_one (P : S2) : (P : EuclideanSpace ℝ (Fin 3)) 2 ≤ 1 := by
-  have := PiLp.norm_apply_le (P : EuclideanSpace ℝ (Fin 3)) 2
-  rw [norm_eq_of_mem_sphere, Real.norm_eq_abs] at this
-  exact (le_abs_self _).trans this
-
-private theorem neg_one_le_coord (P : S2) : -1 ≤ (P : EuclideanSpace ℝ (Fin 3)) 2 := by
-  have := PiLp.norm_apply_le (P : EuclideanSpace ℝ (Fin 3)) 2
-  rw [norm_eq_of_mem_sphere, Real.norm_eq_abs] at this
-  exact (abs_le.1 this).1
-
-private theorem sum_sq_coord (P : S2) :
-    (P : EuclideanSpace ℝ (Fin 3)) 0 ^ 2 + (P : EuclideanSpace ℝ (Fin 3)) 1 ^ 2 +
-      (P : EuclideanSpace ℝ (Fin 3)) 2 ^ 2 = 1 := by
-  have := EuclideanSpace.real_norm_sq_eq (P : EuclideanSpace ℝ (Fin 3))
-  rw [norm_eq_of_mem_sphere, Fin.sum_univ_three, one_pow] at this
-  exact this.symm
-
+/-- The second homogeneous coordinate is real. -/
 private theorem conj_homogTwo (P : S2) : conj (homogTwo P) = homogTwo P := Complex.conj_ofReal _
 
+/-- `u₁² = (1 - h) / 2`. -/
 private theorem homogTwo_sq (P : S2) :
     homogTwo P ^ 2 = (((1 - (P : EuclideanSpace ℝ (Fin 3)) 2) / 2 : ℝ) : ℂ) := by
-  rw [homogTwo, ← Complex.ofReal_pow, Real.sq_sqrt (by linarith [coord_le_one P])]
+  rw [homogTwo, ← Complex.ofReal_pow, Real.sq_sqrt (by linarith [(height_mem_Icc P).2])]
 
 /-- The key identity `u₀ conj u₁ = (a + i b) / 2`, also at the north pole. -/
 private theorem homogOne_mul_homogTwo (P : S2) :
@@ -85,11 +71,13 @@ private theorem homogOne_mul_homogTwo (P : S2) :
   · rw [homogOne, ite_eq_right h]
     field_simp
 
+/-- `|u₁|² = (1 - h) / 2`. -/
 private theorem norm_homogTwo_sq (P : S2) :
     ‖homogTwo P‖ ^ 2 = (1 - (P : EuclideanSpace ℝ (Fin 3)) 2) / 2 := by
   rw [homogTwo, Complex.norm_real, Real.norm_eq_abs, sq_abs,
-    Real.sq_sqrt (by linarith [coord_le_one P])]
+    Real.sq_sqrt (by linarith [(height_mem_Icc P).2])]
 
+/-- `|u₀|² = (1 + h) / 2`, also at the north pole. -/
 private theorem norm_homogOne_sq (P : S2) :
     ‖homogOne P‖ ^ 2 = (1 + (P : EuclideanSpace ℝ (Fin 3)) 2) / 2 := by
   by_cases h : homogTwo P = 0
@@ -113,6 +101,7 @@ theorem norm_homog (P : S2) : ‖homogOne P‖ ^ 2 + ‖homogTwo P‖ ^ 2 = 1 :=
   rw [norm_homogOne_sq, norm_homogTwo_sq]
   ring
 
+/-- The real part of the cross term in the hermitian product of the vectors of two points. -/
 private theorem re_cross (P Q : S2) :
     (homogOne P * conj (homogOne Q) * conj (homogTwo P * conj (homogTwo Q))).re =
       ((P : EuclideanSpace ℝ (Fin 3)) 0 * (Q : EuclideanSpace ℝ (Fin 3)) 0 +
@@ -128,6 +117,7 @@ private theorem re_cross (P Q : S2) :
     Complex.neg_re, Complex.neg_im]
   ring
 
+/-- `‖P - Q‖² = 2 - 2 ⟨P, Q⟩`. -/
 private theorem dist_sq_S2 (P Q : S2) :
     dist P Q ^ 2 = 2 - 2 * ((P : EuclideanSpace ℝ (Fin 3)) 0 * (Q : EuclideanSpace ℝ (Fin 3)) 0 +
         (P : EuclideanSpace ℝ (Fin 3)) 1 * (Q : EuclideanSpace ℝ (Fin 3)) 1 +
@@ -167,6 +157,8 @@ def sphereMonomial (d : ℕ) (j : Fin (d + 1)) (P : S2) : ℂ :=
 /-- The space of sections of `𝒪(d)`. -/
 def sphereSections (d : ℕ) : Submodule ℂ (S2 → ℂ) := Submodule.span ℂ (range (sphereMonomial d))
 
+/-- The product of a monomial and a conjugate monomial of higher index is a polynomial in the
+coordinates `(a, b, h)`. -/
 private theorem continuous_sphereMonomial_mul_conj_of_le (d : ℕ) {i j : Fin (d + 1)}
     (hij : i ≤ j) : Continuous fun P ↦ sphereMonomial d i P * conj (sphereMonomial d j P) := by
   have h : ∀ P : S2, sphereMonomial d i P * conj (sphereMonomial d j P) =
@@ -198,6 +190,7 @@ private theorem continuous_sphereMonomial_mul_conj_of_le (d : ℕ) {i j : Fin (d
   simp only [h]
   fun_prop
 
+/-- The product of a monomial and a conjugate monomial is continuous on the sphere. -/
 private theorem continuous_sphereMonomial_mul_conj (d : ℕ) (i j : Fin (d + 1)) :
     Continuous fun P ↦ sphereMonomial d i P * conj (sphereMonomial d j P) := by
   rcases le_total i j with h | h
@@ -231,6 +224,8 @@ theorem isSectionSpace_sphereSections (d : ℕ) : IsSectionSpace (sphereSections
     simp only [Pi.smul_apply, smul_eq_mul, mul_assoc]
     exact hx.const_mul _
 
+/-- The homogeneous coordinates in the stereographic coordinate: `u₁ = (1 + |z|²)^{-1/2}` and
+`u₀ = z u₁`. -/
 private theorem homog_invStereo (z : ℂ) :
     homogTwo (invStereo z) = ((√(1 + ‖z‖ ^ 2) : ℝ) : ℂ)⁻¹ ∧
       homogOne (invStereo z) = z * ((√(1 + ‖z‖ ^ 2) : ℝ) : ℂ)⁻¹ := by
@@ -254,16 +249,14 @@ private theorem homog_invStereo (z : ℂ) :
       (invStereo z : EuclideanSpace ℝ (Fin 3)) 1 * Complex.I = 2 * z / (1 + (‖z‖ : ℂ) ^ 2) := by
     change ((2 * z.re / (1 + ‖z‖ ^ 2) : ℝ) : ℂ) +
       ((2 * z.im / (1 + ‖z‖ ^ 2) : ℝ) : ℂ) * Complex.I = _
-    conv_rhs => rw [← Complex.re_add_im z]
-    rw [Complex.re_add_im z]
-    conv_rhs => arg 1; rw [← Complex.re_add_im z]
     push_cast
-    ring
+    linear_combination (2 / (1 + (‖z‖ : ℂ) ^ 2)) * Complex.re_add_im z
   rw [h2, h4, ← hsq] at h3
   field_simp at h3
   field_simp
   linear_combination h3
 
+/-- The monomials in the stereographic coordinate. -/
 private theorem sphereMonomial_invStereo (d : ℕ) (j : Fin (d + 1)) (z : ℂ) :
     sphereMonomial d j (invStereo z) =
       (√((d + 1) * d.choose j) : ℝ) * (z ^ (j : ℕ) * ((√(1 + ‖z‖ ^ 2) : ℝ) : ℂ)⁻¹ ^ d) := by
@@ -319,13 +312,13 @@ theorem exists_basis_sphereSections (d : ℕ) :
       simp only [← mul_assoc, ← Finset.sum_mul, this, zero_mul]
     have h2 := integral_finsetSum (μ := sphereArea) Finset.univ
       (f := fun i P ↦ g i * (sphereMonomial d i P * conj (sphereMonomial d j P))) fun i _ ↦
-      ((continuous_sphereMonomial_mul_conj d i j).integrable_of_hasCompactSupport
-        (HasCompactSupport.of_compactSpace _)).const_mul _
+      (continuous_sphereMonomial_mul_conj d i j).integrable_of_compactSpace.const_mul _
     simp only [h, integral_zero, integral_const_mul, integral_sphereMonomial, mul_ite, mul_one,
       mul_zero, Finset.sum_ite_eq', Finset.mem_univ, ite_true] at h2
     exact h2.symm
   exact ⟨Basis.span hli, fun j ↦ congrArg Subtype.val (Basis.span_apply hli j)⟩
 
+/-- The Bergman kernel is `(d + 1) (u₀ conj v₀ + u₁ conj v₁)ᵈ`, by the binomial theorem. -/
 private theorem kernel_sphereSections (d : ℕ) (P Q : S2) :
     kernel sphereArea (sphereSections d) P Q = ((d + 1 : ℕ) : ℂ) *
       (homogOne P * conj (homogOne Q) + homogTwo P * conj (homogTwo Q)) ^ d := by
@@ -400,6 +393,7 @@ theorem bergmanMeasure_sphereSections (d : ℕ) :
     rw [h, hN, div_self (by positivity), ENNReal.ofReal_one, Pi.one_apply]
   rw [bergmanMeasure, h1, withDensity_one]
 
+/-- The area of a cap of any radius is at most `r² / 4`. -/
 private theorem sphereArea_real_closedBall_le (Q : S2) {r : ℝ} (h0 : 0 ≤ r) :
     sphereArea.real (closedBall Q r) ≤ r ^ 2 / 4 := by
   rcases le_or_gt r 2 with h | h
@@ -407,6 +401,7 @@ private theorem sphereArea_real_closedBall_le (Q : S2) {r : ℝ} (h0 : 0 ≤ r) 
   · refine (measureReal_le_one (μ := sphereArea) (s := closedBall Q r)).trans ?_
     nlinarith
 
+/-- The series of the shells converges. -/
 private theorem summable_shells :
     Summable fun j : ℕ ↦ ((j : ℝ) + 1) ^ 3 * Real.exp (-(j : ℝ) ^ 2 / 8) := by
   set q := Real.exp (-(1 / 8)) with hq
@@ -442,6 +437,7 @@ private theorem mul_exp_le_sum_shells {ρ s : ℝ} (h0 : 0 ≤ ρ) (hs : 0 < s) 
   have : (k : ℝ) ^ 2 ≤ (ρ * s) ^ 2 := pow_le_pow_left₀ (Nat.cast_nonneg _) hk1 2
   nlinarith
 
+/-- The integral of `‖P - Q‖ exp (- s² ‖P - Q‖² / 8)` is `O(s⁻³)`. -/
 private theorem integral_dist_mul_exp_le (Q : S2) {s : ℝ} (hs : 0 < s) :
     ∫ P, dist P Q * Real.exp (-(s ^ 2 * dist P Q ^ 2) / 8) ∂sphereArea ≤
       (∑' j : ℕ, ((j : ℝ) + 1) ^ 3 * Real.exp (-(j : ℝ) ^ 2 / 8)) / (4 * s ^ 3) := by
@@ -453,15 +449,9 @@ private theorem integral_dist_mul_exp_le (Q : S2) {s : ℝ} (hs : 0 < s) :
       ∫ P, ∑ j ∈ Finset.range M,
         (closedBall Q (((j : ℝ) + 1) / s)).indicator (fun _ ↦ c j) P ∂sphereArea := by
     refine integral_mono ?_ (integrable_finsetSum _ fun j _ ↦ hint j) fun P ↦ ?_
-    · exact (Continuous.integrable_of_hasCompactSupport (by fun_prop)
-        (HasCompactSupport.of_compactSpace _))
-    have h2 : dist P Q ≤ 2 := by
-      have := dist_le_norm_add_norm (P : EuclideanSpace ℝ (Fin 3)) Q
-      rw [norm_eq_of_mem_sphere, norm_eq_of_mem_sphere] at this
-      rw [Subtype.dist_eq]
-      linarith
+    · exact Continuous.integrable_of_compactSpace (by fun_prop)
     exact mul_exp_le_sum_shells dist_nonneg hs
-      ((mul_le_mul_of_nonneg_right h2 hs.le).trans_lt hM)
+      ((mul_le_mul_of_nonneg_right (dist_le_two P Q) hs.le).trans_lt hM)
   refine h1.trans ?_
   rw [integral_finsetSum _ fun j _ ↦ hint j]
   have h3 : ∀ j ∈ Finset.range M,
@@ -497,8 +487,7 @@ theorem exists_integral_dist_mul_kernel_sphere_le :
           (dist P Q * Real.exp (-(s ^ 2 * dist P Q ^ 2) / 8)) ∂sphereArea := by
         refine integral_mono_of_nonneg (ae_of_all _ fun P ↦ by positivity) ?_
           (ae_of_all _ fun P ↦ ?_)
-        · exact (Continuous.integrable_of_hasCompactSupport (by fun_prop)
-            (HasCompactSupport.of_compactSpace _))
+        · exact Continuous.integrable_of_compactSpace (by fun_prop)
         · exact (mul_le_mul_of_nonneg_left (hK P) dist_nonneg).trans_eq (by ring)
     _ ≤ √(Real.exp 1) * s ^ 2 * (S / (4 * s ^ 3)) := by
         rw [integral_const_mul]
@@ -549,8 +538,6 @@ theorem sphericalEnsemble_eq (d : ℕ) (β : ℝ) :
       ← Real.finsetProd_rpow _ _ fun i _ ↦ h0 i]
     simp only [← Real.finsetProd_rpow _ _ fun _ _ ↦ dist_nonneg]
   have h0 : ENNReal.ofReal (c ^ β) ≠ 0 := (ENNReal.ofReal_pos.2 (Real.rpow_pos_of_pos hc _)).ne'
-  rw [sphericalEnsemble, betaEnsemble, hw, normalize, normalize, smul_apply, smul_eq_mul,
-    smul_smul, ENNReal.mul_inv (Or.inl h0) (Or.inl ENNReal.ofReal_ne_top), mul_right_comm,
-    ENNReal.inv_mul_cancel h0 ENNReal.ofReal_ne_top, one_mul]
+  rw [sphericalEnsemble, betaEnsemble, hw, normalize_smul _ h0 ENNReal.ofReal_ne_top]
 
 end BetaEnsembles

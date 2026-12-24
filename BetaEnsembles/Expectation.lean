@@ -7,6 +7,10 @@ module
 
 public import BetaEnsembles.Lagrange
 public import BetaEnsembles.Transport
+public import FeketeManifolds.Abstract.Kernel
+import TauCeti.MeasureTheory.Function.Lp.LIntegralRpow
+import TauCeti.MeasureTheory.Integral.Bochner.WithDensity
+import TauCeti.MeasureTheory.Integral.ContinuousMap
 
 /-!
 # The expected distance to the Bergman measure (Section 2, proof of Theorem 1.2)
@@ -17,8 +21,9 @@ Bergman kernel `K`, `b = N⁻¹ K(x, x) dV` and `β ≥ 1`. This is the argument
 ## Implementation notes
 
 * The two uses of convexity of the paper (Jensen for the expectation, Hölder for the measure
-  `d(y, xⱼ) |K(y, xⱼ)| dV(y)`) are the same inequality `rpow_lintegral_le`, valid for all `β ≥ 1`,
-  so `β = 1` is not a special case.
+  `d(y, xⱼ) |K(y, xⱼ)| dV(y)`) are the same inequality
+  `TauCeti.rpow_lintegral_le_measure_univ_rpow_mul`, valid for all `β ≥ 1`, so `β = 1` is not a
+  special case.
 * The cost of a point is measurable only almost everywhere: it is computed where `det ≠ 0`.
 -/
 
@@ -43,14 +48,9 @@ variable [MetricSpace X] [CompactSpace X] [BorelSpace X] {V : Measure X} [IsFini
 /-- The Bergman measure is a probability measure. -/
 theorem isProbabilityMeasure_bergmanMeasure (hH : IsSectionSpace H) (hN : 0 < finrank ℂ H) :
     IsProbabilityMeasure (bergmanMeasure V H) := by
-  have hc : Continuous fun y ↦ ‖kernel V H y y‖ / finrank ℂ H :=
-    ((FM.continuous_norm_kernel hH).comp (continuous_id.prodMk continuous_id)).div_const _
-  constructor
-  rw [bergmanMeasure, withDensity_apply _ .univ, Measure.restrict_univ,
-    ← ofReal_integral_eq_lintegral_ofReal
-      (hc.integrable_of_hasCompactSupport (.of_compactSpace _))
-      (ae_of_all _ fun _ ↦ by positivity),
-    integral_div, FM.integral_norm_kernel_self hH, div_self (by positivity), ENNReal.ofReal_one]
+  refine TauCeti.MeasureTheory.isProbabilityMeasure_withDensity_ofReal
+    (ae_of_all _ fun _ ↦ by positivity) ?_
+  rw [integral_div, FM.integral_norm_kernel_self hH, div_self (by positivity)]
 
 /-- The estimate of the transport plan `p` of p. 384, for a configuration with nonzero
 determinant. -/
@@ -79,7 +79,7 @@ theorem wasserstein_bergmanMeasure_le (hH : IsSectionSpace H) (b : Basis (Fin N)
       Complex.ofReal_div, Complex.ofReal_natCast, div_eq_inv_mul]
   have key := wasserstein_empiricalMeasure_le (V := V) hN x (w := w) hgc
     (fun _ ↦ by positivity)
-    (fun j ↦ (hwc j).integrable_of_hasCompactSupport (.of_compactSpace _)) h1 h2
+    (fun j ↦ (hwc j).integrable_of_compactSpace) h1 h2
   rw [bergmanMeasure, hdim]
   refine key.trans (le_of_eq ?_)
   rw [Finset.mul_sum]
@@ -91,20 +91,6 @@ theorem wasserstein_bergmanMeasure_le (hH : IsSectionSpace H) (b : Basis (Fin N)
   simp only [hw, norm_mul, norm_inv, RCLike.norm_natCast, RCLike.norm_conj]
   ring
 
-/-- Hölder's inequality against the constant function, for any exponent `β ≥ 1`. -/
-private lemma rpow_lintegral_le {α : Type*} [MeasurableSpace α] (ν : Measure α) {β : ℝ}
-    (hβ : 1 ≤ β) {h : α → ℝ≥0∞} (hh : AEMeasurable h ν) :
-    (∫⁻ a, h a ∂ν) ^ β ≤ ν univ ^ (β - 1) * ∫⁻ a, h a ^ β ∂ν := by
-  have hβ0 : 0 < β := zero_lt_one.trans_le hβ
-  have key := eLpNorm'_le_eLpNorm'_mul_rpow_measure_univ (μ := ν) one_pos hβ
-    hh.aestronglyMeasurable
-  simp only [eLpNorm'_eq_lintegral_eNorm, eNorm_eq_self, ENNReal.rpow_one, div_one] at key
-  refine (ENNReal.rpow_le_rpow key hβ0.le).trans_eq ?_
-  rw [ENNReal.mul_rpow_of_nonneg _ _ hβ0.le, ← ENNReal.rpow_mul, ← ENNReal.rpow_mul,
-    one_div_mul_cancel hβ0.ne', ENNReal.rpow_one, mul_comm]
-  congr 2
-  field_simp
-
 /-- The kernel `d(y, a) |K(y, a)|` of the transport estimate. -/
 private def distKernel (V : Measure X) (H : Submodule ℂ (X → ℂ)) (a y : X) : ℝ :=
   dist y a * ‖kernel V H y a‖
@@ -115,22 +101,25 @@ private def pointCost (V : Measure X) (H : Submodule ℂ (X → ℂ)) (s : Fin N
   ∫⁻ y, ENNReal.ofReal ‖lagrange s x j y‖ * ENNReal.ofReal (distKernel V H (x j) y) ∂V
 
 omit [CompactSpace X] [BorelSpace X] [IsFiniteMeasure V] [V.IsOpenPosMeasure] in
+/-- The kernel `d(y, a) |K(y, a)|` is symmetric. -/
 private lemma distKernel_symm (a y : X) :
     distKernel V H a y = distKernel V H y a := by
   rw [distKernel, distKernel, dist_comm, ← FM.conj_kernel (V := V) (H := H) a y, RCLike.norm_conj]
 
+/-- The kernel `d(y, a) |K(y, a)|` is continuous in both variables. -/
 private lemma continuous_distKernel (hH : IsSectionSpace H) :
     Continuous fun p : X × X ↦ distKernel V H p.1 p.2 :=
   (continuous_snd.dist continuous_fst).mul
     ((FM.continuous_norm_kernel hH).comp continuous_swap)
 
+/-- The hypothesis (2.2) for the lower integral. -/
 private lemma lintegral_distKernel_le (hH : IsSectionSpace H) {M : ℝ}
     (hM : ∀ y, ∫ x, dist x y * ‖kernel V H x y‖ ∂V ≤ M) (a : X) :
     ∫⁻ y, ENNReal.ofReal (distKernel V H a y) ∂V ≤ ENNReal.ofReal M := by
   have hc : Continuous (distKernel V H a) :=
     (continuous_distKernel hH).comp (Continuous.prodMk_right a)
-  rw [← ofReal_integral_eq_lintegral_ofReal (hc.integrable_of_hasCompactSupport
-    (.of_compactSpace _)) (ae_of_all _ fun y ↦ by unfold distKernel; positivity)]
+  rw [← ofReal_integral_eq_lintegral_ofReal hc.integrable_of_compactSpace
+    (ae_of_all _ fun y ↦ by unfold distKernel; positivity)]
   exact ENNReal.ofReal_le_ofReal (hM a)
 
 omit [IsFiniteMeasure V] [V.IsOpenPosMeasure] in
@@ -188,8 +177,7 @@ private lemma wasserstein_le_sum_pointCost (hH : IsSectionSpace H) (b : Basis (F
     ((continuous_id.dist continuous_const).mul
       (hH.continuous_norm (lagrange_mem (fun i ↦ (b i).property) x j))).mul
       ((FM.continuous_norm_kernel hH).comp (continuous_id.prodMk continuous_const))
-  rw [ofReal_integral_eq_lintegral_ofReal
-    (hc.integrable_of_hasCompactSupport (.of_compactSpace _))
+  rw [ofReal_integral_eq_lintegral_ofReal hc.integrable_of_compactSpace
     (ae_of_all _ fun y ↦ by positivity)]
   refine lintegral_congr fun y ↦ ?_
   rw [← ENNReal.ofReal_mul (norm_nonneg _), distKernel]
@@ -217,7 +205,8 @@ private lemma lintegral_pointCost_rpow_le (hH : IsSectionSpace H) (b : Basis (Fi
     have hgx : Measurable (g (x j)) := hgm.comp measurable_prodMk_left
     have hℓm : Measurable fun y ↦ ENNReal.ofReal ‖lagrange s x j y‖ :=
       (hH.continuous_norm (lagrange_mem hsH x j)).measurable.ennreal_ofReal
-    have h := rpow_lintegral_le (V.withDensity (g (x j))) hβ hℓm.aemeasurable
+    have h := TauCeti.rpow_lintegral_le_measure_univ_rpow_mul (μ := V.withDensity (g (x j)))
+      (u := fun y ↦ ENNReal.ofReal ‖lagrange s x j y‖) hβ
     rw [lintegral_withDensity_eq_lintegral_mul _ hgx hℓm,
       lintegral_withDensity_eq_lintegral_mul _ hgx (hℓm.pow_const β),
       withDensity_apply _ .univ, Measure.restrict_univ] at h
@@ -262,14 +251,13 @@ theorem lintegral_wasserstein_bergmanMeasure_le (hH : IsSectionSpace H) (b : Bas
   have hw : ∑ _j : Fin N, (N : ℝ≥0∞)⁻¹ = 1 := by
     rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
       ENNReal.mul_inv_cancel (by simp [hN.ne']) (ENNReal.natCast_ne_top _)]
-  have hhm : AEMeasurable (fun x ↦ ∑ j, (N : ℝ≥0∞)⁻¹ * T j x) P :=
-    Finset.aemeasurable_fun_sum _ fun j _ ↦ (hTm j).const_mul _
   refine (ENNReal.rpow_le_rpow_iff hβ0).1 ?_
   calc (∫⁻ x, wasserstein (empiricalMeasure x) (bergmanMeasure V H) ∂P) ^ β
       ≤ (∫⁻ x, ∑ j, (N : ℝ≥0∞)⁻¹ * T j x ∂P) ^ β :=
         ENNReal.rpow_le_rpow (lintegral_mono_ae hW) hβ0.le
     _ ≤ ∫⁻ x, (∑ j, (N : ℝ≥0∞)⁻¹ * T j x) ^ β ∂P := by
-        simpa using rpow_lintegral_le P hβ hhm
+        simpa using TauCeti.rpow_lintegral_le_measure_univ_rpow_mul (μ := P)
+          (u := fun x ↦ ∑ j, (N : ℝ≥0∞)⁻¹ * T j x) hβ
     _ ≤ ∫⁻ x, ∑ j, (N : ℝ≥0∞)⁻¹ * T j x ^ β ∂P :=
         lintegral_mono fun x ↦ ENNReal.rpow_arith_mean_le_arith_mean_rpow _ _ _ hw hβ
     _ = ∑ j, (N : ℝ≥0∞)⁻¹ * ∫⁻ x, T j x ^ β ∂P := by

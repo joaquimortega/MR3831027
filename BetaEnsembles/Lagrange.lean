@@ -6,7 +6,8 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import BetaEnsembles.Defs
-public import FeketeManifolds.Abstract.Kernel
+public import FeketeManifolds.Abstract.Defs
+import TauCeti.MeasureTheory.Integral.ContinuousMap
 
 /-!
 # The β-ensemble of a space of sections and the Lagrange sections (Section 1.2)
@@ -78,6 +79,13 @@ theorem norm_lagrange_rpow_mul (s : Fin N → X → ℂ) {x : Fin N → X}
     div_mul_cancel₀]
   exact (Real.rpow_pos_of_pos (norm_pos_iff.2 hx) β).ne'
 
+/-- The expansion of an element of `H` in a basis, evaluated at a point. -/
+theorem sum_repr_mul_coe {H : Submodule ℂ (X → ℂ)} (b : Basis (Fin N) ℂ H) (s : H) (y : X) :
+    ∑ i, b.repr s i * (b i : X → ℂ) y = (s : X → ℂ) y := by
+  have h := congrArg (fun f : H ↦ (f : X → ℂ) y) (b.sum_repr s)
+  simpa only [AddSubmonoidClass.coe_finsetSum, Finset.sum_apply, SetLike.val_smul,
+    Pi.smul_apply, smul_eq_mul] using h
+
 /-- The Lagrange functions reproduce the space: `s = ∑ⱼ s(xⱼ) ℓⱼ`. -/
 theorem sum_mul_lagrange {H : Submodule ℂ (X → ℂ)} (b : Basis (Fin N) ℂ H) {x : Fin N → X}
     (hx : (evalMatrix (fun i ↦ (b i : X → ℂ)) x).det ≠ 0) {s : X → ℂ} (hs : s ∈ H) (y : X) :
@@ -93,10 +101,8 @@ theorem sum_mul_lagrange {H : Submodule ℂ (X → ℂ)} (b : Basis (Fin N) ℂ 
       rw [hl, Matrix.mulVec_mulVec, Matrix.mul_nonsing_inv _ (isUnit_iff_ne_zero.2 hx),
         Matrix.one_mulVec]
     exact (congrFun h i).symm
-  have hsum : ∀ z, s z = ∑ i, b.repr ⟨s, hs⟩ i * t i z := fun z ↦ by
-    have h := congrArg (fun f : H ↦ (f : X → ℂ) z) (b.sum_repr ⟨s, hs⟩)
-    simpa only [AddSubmonoidClass.coe_finsetSum, Finset.sum_apply, SetLike.val_smul,
-      Pi.smul_apply, smul_eq_mul] using h.symm
+  have hsum : ∀ z, s z = ∑ i, b.repr ⟨s, hs⟩ i * t i z := fun z ↦
+    (sum_repr_mul_coe b ⟨s, hs⟩ z).symm
   calc s y = ∑ i, ∑ j, b.repr ⟨s, hs⟩ i * (t i (x j) * lagrange t x j y) := by
         rw [hsum y]
         exact Finset.sum_congr rfl fun i _ ↦ by rw [hb i, Finset.mul_sum]
@@ -248,8 +254,7 @@ theorem partitionFunction_ne (hH : IsSectionSpace H) (b : Basis (Fin N) ℂ H) {
       ⟨x, show (0 : ℝ) < _ from Real.rpow_pos_of_pos (norm_pos_iff.2 hx) β⟩ |>.trans_le
       (measure_mono fun y hy ↦ ?_)
     exact (ENNReal.ofReal_pos.2 hy).ne'
-  · exact (hc.integrable_of_hasCompactSupport (μ := Measure.pi fun _ ↦ V)
-      (HasCompactSupport.of_compactSpace _)).lintegral_lt_top.ne
+  · exact (hc.integrable_of_compactSpace (μ := Measure.pi fun _ ↦ V)).lintegral_lt_top.ne
 
 /-- The law (1.1) is a probability measure. -/
 theorem isProbabilityMeasure_betaEnsemble (hH : IsSectionSpace H) (b : Basis (Fin N) ℂ H) {β : ℝ}
@@ -263,7 +268,7 @@ omit [MetricSpace X] [CompactSpace X] [BorelSpace X] [IsFiniteMeasure V] [V.IsOp
 /-- "The random point process is independent of the choice of basis" (p. 378). -/
 theorem betaEnsemble_basis_eq (b b' : Basis (Fin N) ℂ H) (β : ℝ) :
     betaEnsemble V (fun i ↦ (b i : X → ℂ)) β = betaEnsemble V (fun i ↦ (b' i : X → ℂ)) β := by
-  set P := b.toMatrix b' with hP
+  set P := b.toMatrix b'
   have hdet : P.det ≠ 0 := by
     have h := congrArg Matrix.det (b.toMatrix_mul_toMatrix_flip b')
     rw [Matrix.det_mul, Matrix.det_one] at h
@@ -271,10 +276,7 @@ theorem betaEnsemble_basis_eq (b b' : Basis (Fin N) ℂ H) (β : ℝ) :
   have hM : ∀ x : Fin N → X, evalMatrix (fun i ↦ (b' i : X → ℂ)) x =
       P.transpose * evalMatrix (fun i ↦ (b i : X → ℂ)) x := fun x ↦ by
     ext i j
-    have h := congrArg (fun f : H ↦ (f : X → ℂ) (x j)) (b.sum_repr (b' i))
-    simpa only [AddSubmonoidClass.coe_finsetSum, Finset.sum_apply, SetLike.val_smul,
-      Pi.smul_apply, smul_eq_mul, evalMatrix, Matrix.of_apply, Matrix.mul_apply,
-      Matrix.transpose_apply, hP, Basis.toMatrix_apply] using h.symm
+    exact (sum_repr_mul_coe b (b' i) (x j)).symm
   set c : ℝ≥0∞ := ENNReal.ofReal (‖P.det‖ ^ β)
   have hc0 : c ≠ 0 :=
     (ENNReal.ofReal_pos.2 (Real.rpow_pos_of_pos (norm_pos_iff.2 hdet) β)).ne'

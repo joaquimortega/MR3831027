@@ -7,8 +7,8 @@ module
 
 public import BetaEnsembles.AlmostSure
 public import BetaEnsembles.Sphere.Sections
-import TauCeti.MeasureTheory.Constructions.HaarToSphere
 import TauCeti.MeasureTheory.Measure.PiWithDensity
+import TauCeti.MeasureTheory.Measure.WithDensity
 
 /-!
 # The spherical ensemble
@@ -36,28 +36,11 @@ private lemma map_normalize {α γ : Type*} [MeasurableSpace α] [MeasurableSpac
     Measure.map_apply hg MeasurableSet.univ, preimage_univ]
   exact hg.aemeasurable
 
-/-- The image of a measure with a density which factors through the map. -/
-private lemma map_withDensity_comp {α γ : Type*} [MeasurableSpace α] [MeasurableSpace γ]
-    (μ : Measure α) {g : α → γ} (hg : Measurable g) {f : γ → ℝ≥0∞} (hf : Measurable f) :
-    (μ.withDensity (f ∘ g)).map g = (μ.map g).withDensity f := by
-  ext s hs
-  rw [Measure.map_apply hg hs, withDensity_apply _ (hg hs), withDensity_apply _ hs,
-    setLIntegral_map hs hf hg]
-  rfl
-
 /-- Every index occurs in `N - 1` pairs. -/
 private lemma prod_prod_Ioi_mul {M : Type*} [CommMonoid M] {N : ℕ} (a : Fin N → M) :
     ∏ i, ∏ j ∈ Finset.Ioi i, (a i * a j) = ∏ l, a l ^ (N - 1) := by
-  have h : ∏ i : Fin N, ∏ j ∈ Finset.Ioi i, a j = ∏ j : Fin N, ∏ _i ∈ Finset.Iio j, a j :=
-    Finset.prod_comm' fun i j ↦ by simp
-  simp only [Finset.prod_mul_distrib]
-  rw [h]
-  simp only [Finset.prod_const, Fin.card_Ioi, Fin.card_Iio]
-  rw [← Finset.prod_mul_distrib]
-  refine Finset.prod_congr rfl fun l _ ↦ ?_
-  rw [← pow_add]
-  congr 1
-  omega
+  refine (Finset.prod_prod_Ioi_mul_eq_prod_prod_off_diag fun _ i ↦ a i).trans ?_
+  simp [Finset.card_compl]
 
 /-- The density of `sphericalWeight` is measurable. -/
 private lemma measurable_weight (N : ℕ) (β : ℝ) : Measurable fun P : Fin N → S2 ↦
@@ -108,11 +91,10 @@ theorem map_planarEnsemble (N : ℕ) :
     with hc
   have hρ : Measurable fun w : ℂ ↦ ENNReal.ofReal (1 / (Real.pi * (1 + ‖w‖ ^ 2) ^ 2)) := by
     fun_prop
+  have : IsProbabilityMeasure (planarArea.map invStereo) := by
+    rw [map_invStereo_planarArea]; infer_instance
   have : IsProbabilityMeasure planarArea :=
-    ⟨by
-      have h := measure_univ (μ := sphereArea)
-      rwa [← map_invStereo_planarArea,
-        Measure.map_apply continuous_invStereo.measurable MeasurableSet.univ] at h⟩
+    Measure.isProbabilityMeasure_of_map continuous_invStereo.aemeasurable
   have hpi : (Measure.pi fun _ : Fin N ↦ planarArea) = volume.withDensity
       fun z ↦ ∏ l, ENNReal.ofReal (1 / (Real.pi * (1 + ‖z l‖ ^ 2) ^ 2)) := by
     have : SigmaFinite ((volume : Measure ℂ).withDensity
@@ -121,12 +103,11 @@ theorem map_planarEnsemble (N : ℕ) :
     exact TauCeti.pi_withDensity (fun _ : Fin N ↦ (volume : Measure ℂ)) fun _ ↦ hρ
   have hσ : (Measure.pi fun _ : Fin N ↦ sphereArea) =
       (Measure.pi fun _ : Fin N ↦ planarArea).map g := by
-    have : SigmaFinite (planarArea.map invStereo) := by
-      rw [map_invStereo_planarArea]; infer_instance
     rw [← map_invStereo_planarArea]
     exact (Measure.pi_map_pi fun _ ↦ continuous_invStereo.measurable.aemeasurable).symm
   have h : sphericalWeight N 2 = c • (planarWeight N).map g := by
-    rw [sphericalWeight, hσ, ← map_withDensity_comp _ hg (measurable_weight N 2), hpi,
+    rw [sphericalWeight, hσ, ← Measure.map_withDensity_comp hg.aemeasurable
+      (measurable_weight N 2).aemeasurable, hpi,
       ← withDensity_mul _ (by fun_prop) ((measurable_weight N 2).comp hg), ← Measure.map_smul,
       planarWeight, ← withDensity_smul _ (by fun_prop)]
     · congr 2
@@ -144,24 +125,19 @@ theorem map_planarEnsemble (N : ℕ) :
 theorem map_sphericalEnsemble (N : ℕ) (β : ℝ)
     (U : EuclideanSpace ℝ (Fin 3) ≃ₗᵢ[ℝ] EuclideanSpace ℝ (Fin 3)) :
     (sphericalEnsemble N β).map (fun P i ↦ rotate U (P i)) = sphericalEnsemble N β := by
-  have hr : Measurable (rotate U) :=
-    ((U.continuous.comp continuous_subtypeVal).subtype_mk _).measurable
+  have hr : Measurable (rotate U) := (isometry_rotate U).continuous.measurable
   have hg : Measurable fun (P : Fin N → S2) i ↦ rotate U (P i) :=
     Measurable.of_eval fun i ↦ hr.comp (measurable_pi_apply i)
-  have hσ : sphereArea.map (rotate U) = sphereArea := by
-    rw [sphereArea, map_normalize _ hr]
-    congr 1
-    exact (U.map_toSphere volume).trans (by rw [U.measurePreserving.map_eq])
   have hpi : (Measure.pi fun _ : Fin N ↦ sphereArea).map (fun P i ↦ rotate U (P i)) =
       Measure.pi fun _ : Fin N ↦ sphereArea := by
-    have : SigmaFinite (sphereArea.map (rotate U)) := by rw [hσ]; infer_instance
-    rw [Measure.pi_map_pi fun _ ↦ hr.aemeasurable, hσ]
-  have hd : ∀ P Q, dist (rotate U P) (rotate U Q) = dist P Q := fun P Q ↦ by
-    simp [Subtype.dist_eq, rotate]
+    have : SigmaFinite (sphereArea.map (rotate U)) := by
+      rw [map_rotate_sphereArea]; infer_instance
+    rw [Measure.pi_map_pi fun _ ↦ hr.aemeasurable, map_rotate_sphereArea]
   have h : (sphericalWeight N β).map (fun P i ↦ rotate U (P i)) = sphericalWeight N β := by
     conv_rhs => rw [sphericalWeight, ← hpi]
-    rw [← map_withDensity_comp _ hg (measurable_weight N β), sphericalWeight]
-    simp only [Function.comp_def, hd]
+    rw [← Measure.map_withDensity_comp hg.aemeasurable (measurable_weight N β).aemeasurable,
+      sphericalWeight]
+    simp only [Function.comp_def, (isometry_rotate U).dist_eq]
   rw [sphericalEnsemble, map_normalize _ hg, h]
 
 /-- **Theorem 1.2 for the spherical ensemble**, for all `β ≥ 1` and any number `N ≥ 1` of
@@ -195,11 +171,7 @@ theorem corollary3_1_sphere_sqrt_log {Ω : Type*} [MeasurableSpace Ω] {Q : Meas
     hlaw k ▸ (Measure.isProbabilityMeasure_map_iff (hP k)).2 inferInstance
   obtain ⟨C, hC⟩ := theorem1_2_sphere
   have hdiam : diam (univ : Set S2) ≤ 2 :=
-    diam_le_of_forall_dist_le (by norm_num) fun x _ y _ ↦ by
-      have hx := norm_eq_of_mem_sphere x
-      have hy := norm_eq_of_mem_sphere y
-      rw [Subtype.dist_eq, dist_eq_norm]
-      linarith [norm_sub_le (x : EuclideanSpace ℝ (Fin 3)) y]
+    diam_le_of_forall_dist_le (by norm_num) fun x _ y _ ↦ dist_le_two x y
   obtain ⟨B, hB⟩ := ae_eventually_wasserstein_le (N := fun k ↦ k) (fun k ↦ sphericalEnsemble k 2)
     sphereArea (n := 1) le_rfl (A := C) (c := 1) (D := 2) one_pos two_pos (k₀ := 1)
     (fun k _ ↦ by simp) (fun k hk ↦ hC 2 one_le_two k hk) (fun k hk a ha ↦ by
@@ -218,19 +190,8 @@ theorem corollary3_1_sphere {Ω : Type*} [MeasurableSpace Ω] {Q : Measure Ω}
     {P : ∀ k : ℕ, Ω → Fin k → S2} (hP : ∀ k, AEMeasurable (P k) Q)
     (hlaw : ∀ k, Q.map (P k) = sphericalEnsemble k 2) :
     ∃ C : ℝ, ∀ᵐ ω ∂Q, ∀ᶠ k : ℕ in atTop, wasserstein (empiricalMeasure (P k ω)) sphereArea ≤
-      ENNReal.ofReal (C * Real.log k / √k) := by
-  obtain ⟨C, hC⟩ := corollary3_1_sphere_sqrt_log hP hlaw
-  refine ⟨max C 0, hC.mono fun ω h ↦ ?_⟩
-  filter_upwards [h, eventually_ge_atTop 3] with k hk h3
-  have hlog : 1 ≤ Real.log k := by
-    have h3' : (3 : ℝ) ≤ k := by exact_mod_cast h3
-    rw [Real.le_log_iff_exp_le (by linarith)]
-    linarith [Real.exp_one_lt_d9]
-  have hsqrt : √(Real.log k) ≤ Real.log k :=
-    Real.sqrt_le_iff.2 ⟨by linarith, by nlinarith⟩
-  refine hk.trans (ENNReal.ofReal_le_ofReal ?_)
-  gcongr ?_ / _
-  exact mul_le_mul (le_max_left _ _) hsqrt (Real.sqrt_nonneg _) (le_max_right _ _)
+      ENNReal.ofReal (C * Real.log k / √k) :=
+  exists_ae_eventually_le_log (corollary3_1_sphere_sqrt_log hP hlaw)
 
 end Main
 

@@ -33,15 +33,27 @@ namespace BetaEnsembles
 variable {E : Type*} [Fintype E] [DecidableEq E]
 
 omit [DecidableEq E] in
+/-- A conditional summand is a second condition on the index. -/
 private lemma sum_filter_ite (P Q : Finset E → Prop) [DecidablePred P] [DecidablePred Q]
     (g : Finset E → ℝ) :
     (∑ T with P T, if Q T then g T else 0) = ∑ T with P T ∧ Q T, g T := by
   rw [← sum_filter, filter_filter]
 
+omit [DecidableEq E] in
+/-- A sum over the sets with the property `P` is split by a second property `Q`. -/
+private lemma sum_filter_and_add_sum_filter_and_not (P Q : Finset E → Prop) [DecidablePred P]
+    [DecidablePred Q] (g : Finset E → ℝ) :
+    (∑ T with P T ∧ Q T, g T) + (∑ T with P T ∧ ¬Q T, g T) = ∑ T with P T, g T := by
+  simp_rw [← filter_filter]
+  exact sum_filter_add_sum_filter_not _ _ _
+
 /-- Homogeneous weights with negative correlations after every conditioning. -/
 structure IsNegDep (m : ℕ) (w : Finset E → ℝ) : Prop where
+  /-- The weight is nonnegative. -/
   nonneg : ∀ T, 0 ≤ w T
+  /-- The weight is homogeneous of degree `m`. -/
   card_eq : ∀ T, w T ≠ 0 → T.card = m
+  /-- Two letters are negatively correlated after every conditioning. -/
   neg_corr : ∀ (A B : Finset E) (e f : E), e ≠ f →
     (∑ T with (A ⊆ T ∧ Disjoint B T) ∧ e ∈ T ∧ f ∈ T, w T) *
         (∑ T with (A ⊆ T ∧ Disjoint B T) ∧ e ∉ T ∧ f ∉ T, w T) ≤
@@ -85,10 +97,12 @@ theorem IsNegDep.restrict_notMem {m : ℕ} {w : Finset E → ℝ} (h : IsNegDep 
 private noncomputable def freeLetters (e : E) (w : Finset E → ℝ) : Finset E := by
   classical exact {f | f ≠ e ∧ (∃ T, f ∈ T ∧ w T ≠ 0) ∧ ∃ T, f ∉ T ∧ w T ≠ 0}
 
+/-- The definition of `freeLetters` as a membership criterion. -/
 private lemma mem_freeLetters {e f : E} {w : Finset E → ℝ} :
     f ∈ freeLetters e w ↔ f ≠ e ∧ (∃ T, f ∈ T ∧ w T ≠ 0) ∧ ∃ T, f ∉ T ∧ w T ≠ 0 := by
   simp [freeLetters]
 
+/-- A weight with a smaller support for which `f` is no longer free has fewer free letters. -/
 private lemma card_freeLetters_lt {e f : E} {w v : Finset E → ℝ} (hf : f ∈ freeLetters e w)
     (hv : ∀ T, v T ≠ 0 → w T ≠ 0) (hfv : f ∉ freeLetters e v) :
     (freeLetters e v).card < (freeLetters e w).card := by
@@ -139,9 +153,8 @@ private lemma exists_covariance_nonneg {m : ℕ} {w : Finset E → ℝ} (h : IsN
     rw [← hc]
     refine sum_filter_of_ne fun f _ hcf ↦ ?_
     have hsplit : ∀ g : Finset E → ℝ, (∑ T with e ∈ T ∧ f ∈ T, g T) +
-        (∑ T with e ∈ T ∧ f ∉ T, g T) = ∑ T with e ∈ T, g T := fun g ↦ by
-      simp_rw [← filter_filter]
-      exact sum_filter_add_sum_filter_not _ _ _
+        (∑ T with e ∈ T ∧ f ∉ T, g T) = ∑ T with e ∈ T, g T :=
+      sum_filter_and_add_sum_filter_and_not (e ∈ ·) (f ∈ ·)
     have hnn : ∀ s : Finset (Finset E), 0 ≤ ∑ T ∈ s, w T := fun s ↦
       sum_nonneg fun T _ ↦ h.nonneg T
     refine ⟨(hnn _).lt_of_ne fun h0 ↦ hcf ?_, ?_⟩
@@ -217,9 +230,8 @@ private lemma feder_mihail_point {m : ℕ} {w : Finset E → ℝ} (h : IsNegDep 
       ∑ T with P T ∧ Q T, w T = ∑ T with P T, w T → ∀ T, P T → w T ≠ 0 → Q T := by
     intro P Q _ _ heq T hP hT
     by_contra hQ
-    have h1 := sum_filter_add_sum_filter_not (univ.filter P) Q w
-    rw [filter_filter, filter_filter, heq, add_eq_left,
-      sum_eq_zero_iff_of_nonneg fun T _ ↦ h.nonneg T] at h1
+    have h1 := sum_filter_and_add_sum_filter_and_not P Q w
+    rw [heq, add_eq_left, sum_eq_zero_iff_of_nonneg fun T _ ↦ h.nonneg T] at h1
     exact hT (h1 T (by simp [hP, hQ]))
   have h1 : ∀ T, e ∈ T → w T ≠ 0 → T.erase e = S := by
     intro T heT hT
@@ -241,15 +253,10 @@ private lemma feder_mihail_point {m : ℕ} {w : Finset E → ℝ} (h : IsNegDep 
       obtain ⟨hfe, hfa⟩ := mem_filter.1 hf
       have hfe := (mem_erase.1 hfe).1
       refine hfull (e ∉ ·) (f ∈ ·) ?_ T heT hT
-      have hsplit : ∀ (P : Finset E → Prop) [DecidablePred P],
-          (∑ T with P T ∧ f ∈ T, w T) + (∑ T with P T ∧ f ∉ T, w T) = ∑ T with P T, w T := by
-        intro P _
-        simp_rw [← filter_filter]
-        exact sum_filter_add_sum_filter_not _ _ _
       have hneg := h.neg_corr ∅ ∅ e f hfe.symm
       simp only [empty_subset, disjoint_empty_left, and_self, true_and] at hneg
-      have hA := hsplit (e ∈ ·)
-      have hB := hsplit (e ∉ ·)
+      have hA := sum_filter_and_add_sum_filter_and_not (e ∈ ·) (f ∈ ·) w
+      have hB := sum_filter_and_add_sum_filter_and_not (e ∉ ·) (f ∈ ·) w
       rw [← ha', hfa, add_eq_left] at hA
       rw [← hb'] at hB ⊢
       rw [hfa, hA, zero_mul] at hneg
@@ -308,10 +315,8 @@ theorem IsNegDep.feder_mihail {m : ℕ} {w : Finset E → ℝ} (h : IsNegDep m w
   obtain ⟨f, hfe, ha₁, haa, hcov⟩ :=
     exists_covariance_nonneg h e (fun T ↦ F₁ (T.erase e)) hex
   have hsplit : ∀ (P : Finset E → Prop) [DecidablePred P] (g : Finset E → ℝ),
-      (∑ T with P T ∧ f ∈ T, g T) + (∑ T with P T ∧ f ∉ T, g T) = ∑ T with P T, g T := by
-    intro P _ g
-    simp_rw [← filter_filter]
-    exact sum_filter_add_sum_filter_not _ _ _
+      (∑ T with P T ∧ f ∈ T, g T) + (∑ T with P T ∧ f ∉ T, g T) = ∑ T with P T, g T :=
+    fun P _ ↦ sum_filter_and_add_sum_filter_and_not P (f ∈ ·)
   have hfree : f ∈ freeLetters e w := by
     have h2 : 0 < ∑ T with e ∈ T ∧ f ∉ T, w T := by linarith [hsplit (e ∈ ·) w]
     obtain ⟨T, hT, hwT⟩ := exists_ne_zero_of_sum_ne_zero ha₁.ne'

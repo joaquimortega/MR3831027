@@ -7,7 +7,7 @@ Source: `literature/10.5802_afst.1572.pdf` (authoritative, pages 377–387). The
 | `A_ensemble.md` | `Defs`, `Transport`, `Lagrange`, `Expectation` | Sections 1.1, 1.2, 2 (main estimate) |
 | `B_pemantle_peres.md` | `FederMihail`, `Rayleigh`, `Domination`, `Concentration` | theorem of Pemantle–Peres quoted on p. 386 |
 | `C_almost_sure.md` | `Determinantal`, `AlmostSure`, `Bundle`, `Sharpness` | p. 378 (β = 2), Section 3, Theorem 1.2, Corollary 3.1, Remark p. 383 |
-| `D_sphere.md` | `Sphere/Stereographic`, `Sphere/Sections`, `Sphere/Main` | spherical ensemble, p. 379–380, 384–386 |
+| `D_sphere.md` | `Sphere/Coordinates`, `Sphere/Stereographic`, `Sphere/Sections`, `Sphere/Main` | spherical ensemble, p. 379–380, 384–386 |
 
 ```
 Defs ─┬─ Transport ──────────────┬─ Expectation ───────────┬─ Bundle (Theorem 1.2, Corollary 3.1)

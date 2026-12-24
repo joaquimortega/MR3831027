@@ -7,8 +7,6 @@ module
 
 public import BetaEnsembles.Determinantal
 public import BetaEnsembles.Transport
-import Mathlib.Analysis.Complex.ExponentialBounds
-import Mathlib.Analysis.PSeries
 
 /-!
 # Almost sure convergence (Section 3)
@@ -21,9 +19,8 @@ The theorem of Pemantle and Peres is proved in `Concentration.lean` for an ortho
 measurable functions; `exists_isOrthonormalFamily` gives such a family with the same law for a space
 of sections, whose elements need not be measurable.
 
-NOTEBOOK: the last display of the proof of Corollary 3.1 (p. 386) has `√αₖ`; `αₖ` is meant. The
-exponent `2` of `k⁻²` needs a large constant in front of `αₖ`; it is not the constant of
-Theorem 1.2.
+The last display of the proof of Corollary 3.1 (p. 387) has `√αₖ`; `αₖ` is meant. The exponent `2`
+of `k⁻²` needs a large constant in front of `αₖ`; it is not the constant of Theorem 1.2.
 -/
 
 public section
@@ -64,6 +61,12 @@ theorem measureReal_wasserstein_le {V : Measure X} [IsFiniteMeasure V] [V.IsOpen
   have : (N : ℝ) ≠ 0 := by exact_mod_cast hN.ne'
   congr 1
   field_simp
+
+/-- `log k ≥ 1` for `k ≥ 3`. -/
+private lemma one_le_log {k : ℕ} (hk : 3 ≤ k) : 1 ≤ Real.log k := by
+  have h3 : (3 : ℝ) ≤ k := by exact_mod_cast hk
+  rw [Real.le_log_iff_exp_le (by linarith)]
+  exact Real.exp_one_lt_three.le.trans h3
 
 /-- The bound of the tail at level `k ≥ 1` with `a = B α / √k`, where `B = 2 D / √c` and
 `α = √(log k)` if `n = 1`, `α = 1` otherwise: it is at most `k⁻²`. -/
@@ -122,10 +125,7 @@ theorem ae_eventually_wasserstein_le {N : ℕ → ℕ} (P : ∀ k, Measure (Fin 
   set K := max k₀ 3
   have hfm : ∀ k, Measurable (f k) := fun k ↦
     (continuous_wasserstein_empiricalMeasure ν).measurable
-  have hlog : ∀ k, K ≤ k → 1 ≤ Real.log k := fun k hk ↦ by
-    have h3 : (3 : ℝ) ≤ k := by exact_mod_cast (le_max_right _ _).trans hk
-    rw [Real.le_log_iff_exp_le (by linarith)]
-    exact Real.exp_one_lt_three.le.trans h3
+  have hlog : ∀ k, K ≤ k → 1 ≤ Real.log k := fun k hk ↦ one_le_log ((le_max_right _ _).trans hk)
   have hα0 : ∀ k, 0 ≤ α k := fun k ↦ by
     simp only [hα]
     split_ifs <;> positivity
@@ -188,5 +188,17 @@ theorem ae_eventually_wasserstein_le {N : ℕ → ℕ} (P : ∀ k, Measure (Fin 
   split_ifs
   · rfl
   · rw [mul_one]
+
+/-- The bound `√(log k) / √k` implies the bound `log k / √k` that is printed in Corollary 3.1. -/
+theorem exists_ae_eventually_le_log {Ω : Type*} [MeasurableSpace Ω] {Q : Measure Ω}
+    {W : ℕ → Ω → ℝ≥0∞} (h : ∃ C : ℝ, ∀ᵐ ω ∂Q, ∀ᶠ k : ℕ in atTop,
+      W k ω ≤ ENNReal.ofReal (C * √(Real.log k) / √k)) :
+    ∃ C : ℝ, ∀ᵐ ω ∂Q, ∀ᶠ k : ℕ in atTop, W k ω ≤ ENNReal.ofReal (C * Real.log k / √k) := by
+  obtain ⟨C, h⟩ := h
+  refine ⟨|C|, h.mono fun ω hω ↦ ?_⟩
+  filter_upwards [hω, eventually_ge_atTop 3] with k hk h3
+  refine hk.trans (ENNReal.ofReal_le_ofReal (div_le_div_of_nonneg_right ?_ (Real.sqrt_nonneg _)))
+  exact mul_le_mul (le_abs_self C) (Real.sqrt_le_self_iff.2 (Or.inr (one_le_log h3)))
+    (Real.sqrt_nonneg _) (abs_nonneg _)
 
 end BetaEnsembles

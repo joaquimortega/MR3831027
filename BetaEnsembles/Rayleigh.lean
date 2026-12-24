@@ -6,6 +6,7 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import BetaEnsembles.FederMihail
+import TauCeti.MeasureTheory.Integral.Determinant.Andreief
 
 /-!
 # Determinantal weights are negatively dependent
@@ -115,23 +116,6 @@ theorem det_mul_det_le_of_posSemidef {G : Matrix (Fin m) (Fin m) ℂ} (hG : G.Po
   exact det_add_two_of_posDef
     (PosDef.posSemidef_add hG (PosDef.one.smul (Complex.zero_lt_real.2 hε))) u v
 
-/-- The double expansion of the determinant over pairs of permutations. -/
-private lemma sum_sign_mul_sum_sign (M : Matrix (Fin m) (Fin m) ℂ) :
-    ∑ τ : Equiv.Perm (Fin m), ∑ σ : Equiv.Perm (Fin m),
-      ((τ.sign : ℤ) : ℂ) * ((σ.sign : ℤ) : ℂ) * ∏ j, M (σ j) (τ j) = m.factorial * M.det := by
-  have h : ∀ τ : Equiv.Perm (Fin m), ∑ σ : Equiv.Perm (Fin m),
-      ((τ.sign : ℤ) : ℂ) * ((σ.sign : ℤ) : ℂ) * ∏ j, M (σ j) (τ j) = M.det := by
-    intro τ
-    simp_rw [mul_assoc, ← mul_sum]
-    have : ∑ σ : Equiv.Perm (Fin m), ((σ.sign : ℤ) : ℂ) * ∏ j, M (σ j) (τ j) =
-        ((τ.sign : ℤ) : ℂ) * M.det := by
-      rw [← det_permute' τ M, det_apply']
-      rfl
-    rw [this, ← mul_assoc]
-    rcases Int.units_eq_one_or (Equiv.Perm.sign τ) with h | h <;> simp [h]
-  rw [sum_congr rfl fun τ _ ↦ h τ, sum_const, nsmul_eq_mul, card_univ, Fintype.card_perm,
-    Fintype.card_fin]
-
 variable [Fintype E] [DecidableEq E]
 
 /-- The weight of a set: the sum of `sqDet` over its enumerations. -/
@@ -151,32 +135,18 @@ theorem sum_detWeight_mul_prod (v : E → Fin m → ℂ) (z : E → ℝ) :
     by_cases hinj : Function.Injective t
     · rw [← (mem_filter.1 ht).2, prod_image hinj.injOn]
     · rw [sqDet_eq_zero v hinj, zero_mul, zero_mul]
-  set M := ∑ e, (z e : ℂ) • vecMulVec (v e) (star (v e)) with hM
-  have key : ((∑ t : Fin m → E, sqDet v t * ∏ j, z (t j) : ℝ) : ℂ) = m.factorial * M.det := by
-    rw [← sum_sign_mul_sum_sign M]
-    have hexp : ∀ t : Fin m → E, ((sqDet v t * ∏ j, z (t j) : ℝ) : ℂ) =
-        ∑ τ : Equiv.Perm (Fin m), ∑ σ : Equiv.Perm (Fin m),
-          ((τ.sign : ℤ) : ℂ) * ((σ.sign : ℤ) : ℂ) *
-            ∏ j, (z (t j) : ℂ) * (v (t j) (σ j) * conj (v (t j) (τ j))) := by
-      intro t
-      rw [sqDet, Complex.ofReal_mul, Complex.ofReal_pow, ← Complex.mul_conj', det_apply',
-        map_sum, sum_mul_sum, sum_comm, Complex.ofReal_prod, sum_mul]
-      refine sum_congr rfl fun τ _ ↦ ?_
-      rw [sum_mul]
-      refine sum_congr rfl fun σ _ ↦ ?_
-      simp only [of_apply, map_mul, map_intCast, map_prod, prod_mul_distrib]
-      ring
-    rw [Complex.ofReal_sum]
-    simp_rw [hexp]
-    rw [sum_comm]
-    refine sum_congr rfl fun τ _ ↦ ?_
-    rw [sum_comm]
-    refine sum_congr rfl fun σ _ ↦ ?_
-    rw [← mul_sum, ← Fintype.prod_sum fun j e ↦ (z e : ℂ) * (v e (σ j) * conj (v e (τ j)))]
-    simp [hM, Matrix.sum_apply, vecMulVec_apply]
-  rw [htuple]
-  have hre := congrArg Complex.re key
-  rwa [Complex.ofReal_re, ← Complex.ofReal_natCast, Complex.re_ofReal_mul] at hre
+  -- Andréief's identity for the counting measure of `E`
+  let _ : MeasurableSpace E := ⊤
+  have h := MeasureTheory.integral_prod_mul_norm_det_sq (𝕜 := ℂ) (ι := Fin m)
+    (μ := (MeasureTheory.Measure.count : MeasureTheory.Measure E)) (φ := fun i e ↦ v e i)
+    (u := fun e ↦ (z e : ℂ)) fun _ _ ↦ .of_finite
+  have hM : (Matrix.of fun i j ↦ ∫ e, v e i * ((z e : ℂ) * star (v e j))
+      ∂MeasureTheory.Measure.count) = ∑ e, (z e : ℂ) • vecMulVec (v e) (star (v e)) := by
+    ext i j
+    simp [MeasureTheory.integral_fintype, Matrix.sum_apply, vecMulVec_apply, mul_left_comm]
+  rw [hM, MeasureTheory.integral_fintype .of_finite, Fintype.card_fin] at h
+  rw [htuple, ← Complex.ofReal_re (∑ t, _), ← Complex.re_ofReal_mul, Complex.ofReal_natCast, ← h]
+  simp [MeasureTheory.measureReal_def, sqDet, mul_comm]
 
 /-- The sum of `detWeight` over the sets with a prescribed membership of `e` and `f`, each with
 the monomial of its other letters. -/

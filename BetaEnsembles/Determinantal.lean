@@ -7,7 +7,8 @@ module
 
 public import BetaEnsembles.Concentration
 public import BetaEnsembles.Lagrange
-public import TauCeti.Probability.Determinantal.Correlation
+import FeketeManifolds.Abstract.Kernel
+import TauCeti.Probability.Determinantal.Correlation
 
 /-!
 # The case `β = 2` (p. 378)
@@ -21,8 +22,8 @@ The elements of `H` need not be measurable, so the Tau Ceti determinantal ensemb
 an orthonormal basis multiplied by the unit function of `exists_measurable_frame`, which changes
 neither the law nor the determinants of the kernel.
 
-NOTEBOOK: the identity `|det (sᵢ(xⱼ))|² = det (K(xᵢ, xⱼ))` of p. 378 needs an orthonormal basis;
-for another basis the two sides differ by a constant factor.
+The identity `|det (sᵢ(xⱼ))|² = det (K(xᵢ, xⱼ))` of p. 378 needs an orthonormal basis; for another
+basis the two sides differ by a constant factor.
 -/
 
 public section
@@ -87,10 +88,8 @@ theorem exists_measurable_frame (hH : IsSectionSpace H) :
         refine h ⟨F.min' hF, (Finset.mem_filter.1 (F.min'_mem hF)).2, fun i hi ↦ ?_⟩
         by_contra hne
         exact (F.min'_le i (Finset.mem_filter.2 ⟨Finset.mem_univ _, hne⟩)).not_gt hi
-      have hsx : s x = 0 := by
-        have h1 := congrArg (fun f : H ↦ (f : X → ℂ) x) (b.sum_repr ⟨s, hs⟩)
-        simpa only [AddSubmonoidClass.coe_finsetSum, Finset.sum_apply, SetLike.val_smul,
-          Pi.smul_apply, smul_eq_mul, h0, mul_zero, Finset.sum_const_zero, eq_comm] using h1
+      have hsx : s x = 0 := (sum_repr_mul_coe b ⟨s, hs⟩ x).symm.trans
+        (Finset.sum_eq_zero fun j _ ↦ by rw [h0, mul_zero])
       rw [hsx, mul_zero]
       exact (Finset.sum_eq_zero fun j _ ↦ indicator_of_notMem (fun hj ↦ h ⟨j, hj⟩) _).symm
   rw [h]
