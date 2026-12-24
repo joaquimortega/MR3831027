@@ -16,7 +16,8 @@ project:
     uses are proved too: the estimates of the Bergman kernel and the concentration theorem of Pemantle and Peres
     for determinantal processes with N points. There is no literature hypothesis.
 
-    Not proved here: the results that the paper mentions as background and does not use (NOTEBOOK.md).
+    Not proved here: the results that the paper mentions as background and does not use, and some side remarks
+    (NOTEBOOK.md, section "Not formalized").
 
     Techniques. The proof of Theorem 1.2 is the one of the paper: a complex transport plan built with the
     Lagrange sections. The concentration theorem is proved with the inequality of Feder and Mihail for finite
@@ -222,7 +223,7 @@ fidelity:
 review:
   status: "agent-reviewed"
   reviewers:
-    - "Independent Claude Opus 5.6 referee agents (reviews/rv1–rv3)"
+    - "Independent Claude Opus 5.6 referee agents (reviews/rv1–rv4)"
   notes: >-
     The definitions, the statements and the proof documents were reviewed before the implementation. The main
     statements are checked by lake comparator against the self-contained BetaEnsemblesChallenge.lean.

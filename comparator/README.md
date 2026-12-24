@@ -5,7 +5,7 @@
 
 | File | Role |
 |---|---|
-| `../BetaEnsemblesChallenge.lean` | **The self-contained file with the main results**: imports only `Mathlib`, contains the definitions (copied from `BetaEnsembles/Defs.lean` and `FeketeManifolds/Defs.lean`) and the 19 statements with `sorry`. Generated. |
+| `../BetaEnsemblesChallenge.lean` | **The self-contained file with the main results**: imports only `Mathlib`, contains the definitions (copied from the project, most of them from `BetaEnsembles/Defs.lean` and `FeketeManifolds/Defs.lean`) and the 19 statements with `sorry`. Generated. |
 | `../BetaEnsemblesSolution.lean` | Imports the project. |
 | `challenge.json` | Input of the generator. |
 | `config.json`, `last_run.log` | Configuration (generated) and log of the last run. |
@@ -20,4 +20,4 @@ scripts/run_comparator.sh
 The third command is a quick comparison of the constants of the two files. The last one runs all the theorems together (12 GB of memory, about 13 minutes). `scripts/KernelProfile.lean` finds the proofs that are expensive for the kernel.
 `lake comparator` needs `bubblewrap`; the wrapper `scripts/bwrap-pkgs` is only needed when `.lake/packages` has symbolic links to directories outside the project.
 
-**What is not in the list.** The lemmas on Lagrange sections (`BetaEnsembles/Lagrange.lean`), the main estimate for spaces of sections (`BetaEnsembles/Expectation.lean`) and `pemantle_peres_homogeneous`, which is stronger than `pemantle_peres`. They are checked by Lean with the rest of the project.
+**What is not in the list.** The lemmas on Lagrange sections (`BetaEnsembles/Lagrange.lean`), `norm_det_sq_eq_det_kernel` (`BetaEnsembles/Determinantal.lean`), the main estimate for spaces of sections (`BetaEnsembles/Expectation.lean`) and `pemantle_peres_homogeneous`, which is stronger than `pemantle_peres`. They are checked by Lean with the rest of the project.
