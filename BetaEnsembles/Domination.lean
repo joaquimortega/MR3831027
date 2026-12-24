@@ -22,9 +22,9 @@ applied to the points `x`, `x'` and a sample `ω₁, …, ω_M`, and is averaged
 
 The finite sample is indexed by `Option (Option (Fin M))`. The sums over sets of letters of the
 theorem of Feder and Mihail become sums over tuples by `sum_detWeight_mem` and
-`sum_ite_mem_range`: for a symmetric function that vanishes on tuples with a repetition, the sum over
-the tuples of length `n + 1` that take the value `a` is `n + 1` times the sum over the tuples that
-start with `a`.
+`sum_ite_mem_range`: for a symmetric function that vanishes on tuples with a repetition, the sum
+over the tuples of length `n + 1` that take the value `a` is `n + 1` times the sum over the tuples
+that start with `a`.
 
 The file also has facts on `sqDet`, on `Fin.cons` and on `IsSwapLipschitz` that
 `Concentration.lean` uses.
