@@ -18,9 +18,8 @@ Concentration of the distance `W(μ_k, ν)` and the lemma of Borel and Cantelli.
 ## Implementation notes
 
 The theorem of Pemantle and Peres is proved in `Concentration.lean` for an orthonormal family of
-measurable functions. A space of sections `IsSectionSpace H` only makes the products `s conj t`
-continuous, so `exists_orthonormalFamily` multiplies an orthonormal basis by a phase at each point;
-the law of the ensemble does not change.
+measurable functions; `exists_isOrthonormalFamily` gives such a family with the same law for a space
+of sections, whose elements need not be measurable.
 
 NOTEBOOK: the last display of the proof of Corollary 3.1 (p. 386) has `√αₖ`; `αₖ` is meant. The
 exponent `2` of `k⁻²` needs a large constant in front of `αₖ`; it is not the constant of
@@ -38,72 +37,6 @@ open FM (IsSectionSpace wasserstein)
 
 variable {X : Type*} [MetricSpace X] [CompactSpace X] [MeasurableSpace X] [BorelSpace X]
 
-/-- A space of sections has an orthonormal family of measurable functions that gives the same
-moduli of the determinants as a basis: at each point the functions of an orthonormal basis are
-multiplied by the phase of the conjugate of the first one that does not vanish. -/
-private lemma exists_orthonormalFamily {V : Measure X} [IsFiniteMeasure V] [V.IsOpenPosMeasure]
-    {H : Submodule ℂ (X → ℂ)} (hH : IsSectionSpace H) :
-    ∃ (b : Basis (Fin (finrank ℂ H)) ℂ H) (ψ : Fin (finrank ℂ H) → X → ℂ),
-      IsOrthonormalFamily V ψ ∧ ∀ x : Fin (finrank ℂ H) → X,
-        ‖(evalMatrix ψ x).det‖ = ‖(evalMatrix (fun i ↦ (b i : X → ℂ)) x).det‖ := by
-  classical
-  obtain ⟨b, hb⟩ := FM.exists_isONB (V := V) hH
-  set φ : Fin (finrank ℂ H) → X → ℂ := fun i ↦ (b i : X → ℂ) with hφ
-  have hcont : ∀ i j, Continuous fun x ↦ φ i x * conj (φ j x) := fun i j ↦
-    hH.continuous_mul_conj _ (b i).property _ (b j).property
-  have hnorm : ∀ i, Continuous fun x ↦ ‖φ i x‖ := fun i ↦ hH.continuous_norm (b i).property
-  set A : Fin (finrank ℂ H) → Set X := fun m ↦ {x | φ m x ≠ 0 ∧ ∀ l < m, φ l x = 0} with hA
-  have hAm : ∀ m, MeasurableSet (A m) := fun m ↦ by
-    have h0 : ∀ l, MeasurableSet {x | φ l x = 0} := fun l ↦ by
-      have : {x | φ l x = 0} = {x | ‖φ l x‖ = 0} := by simp
-      rw [this]
-      exact (isClosed_eq (hnorm l) continuous_const).measurableSet
-    have : A m = {x | φ m x = 0}ᶜ ∩ ⋂ l, ⋂ _ : l < m, {x | φ l x = 0} := by
-      ext x
-      simp [hA]
-    rw [this]
-    exact (h0 m).compl.inter (.iInter fun l ↦ .iInter fun _ ↦ h0 l)
-  set ψ : Fin (finrank ℂ H) → X → ℂ := fun i x ↦
-    ∑ m, (A m).indicator (fun y ↦ φ i y * conj (φ m y) * ((‖φ m y‖ : ℂ))⁻¹) x with hψ
-  have hψm : ∀ i, Measurable (ψ i) := fun i ↦ Finset.measurable_fun_sum _ fun m _ ↦
-    ((hcont i m).measurable.mul
-      (Complex.continuous_ofReal.comp (hnorm m)).measurable.inv).indicator (hAm m)
-  have hphase : ∀ x, ∃ g : ℂ, ‖g‖ = 1 ∧ ∀ i, ψ i x = φ i x * g := fun x ↦ by
-    by_cases hx : ∃ m, φ m x ≠ 0
-    swap
-    · push Not at hx
-      refine ⟨1, norm_one, fun i ↦ ?_⟩
-      simp [hψ, hx, Set.indicator_apply]
-    set m := Fin.find (fun m ↦ φ m x ≠ 0) hx
-    have hm : φ m x ≠ 0 := Fin.find_spec (p := fun m ↦ φ m x ≠ 0) hx
-    have hmA : x ∈ A m := ⟨hm, fun l hl ↦ not_not.1 (Fin.find_min (p := fun m ↦ φ m x ≠ 0) hx hl)⟩
-    have huniq : ∀ l, x ∈ A l → l = m := fun l hl ↦ by
-      rcases lt_trichotomy l m with h | h | h
-      · exact absurd (hmA.2 l h) hl.1
-      · exact h
-      · exact absurd (hl.2 m h) hm
-    refine ⟨conj (φ m x) * ((‖φ m x‖ : ℂ))⁻¹, by simp [hm], fun i ↦ ?_⟩
-    simp only [hψ]
-    rw [Finset.sum_eq_single m (fun l _ hl ↦ indicator_of_notMem (fun h ↦ hl (huniq l h)) _)
-      (by simp), indicator_of_mem hmA, mul_assoc]
-  choose g hg1 hg using hphase
-  have hprod : ∀ i j x, ψ i x * conj (ψ j x) = φ i x * conj (φ j x) := fun i j x ↦ by
-    rw [hg, hg, map_mul, mul_mul_mul_comm, Complex.mul_conj', hg1]
-    simp
-  refine ⟨b, ψ, ⟨hψm, fun i ↦ ?_, fun i j ↦ ?_⟩, fun x ↦ ?_⟩
-  · obtain ⟨M, hM⟩ := (isCompact_range (hnorm i)).bddAbove
-    refine MemLp.of_bound (hψm i).aestronglyMeasurable M (ae_of_all _ fun x ↦ ?_)
-    rw [hg, norm_mul, hg1, mul_one]
-    exact hM ⟨x, rfl⟩
-  · simp_rw [hprod]
-    exact hb i j
-  · have : evalMatrix ψ x = evalMatrix φ x * Matrix.diagonal fun j ↦ g (x j) := by
-      ext i j
-      rw [Matrix.mul_diagonal]
-      exact hg (x j) i
-    rw [this, Matrix.det_mul, Matrix.det_diagonal, norm_mul, norm_prod]
-    simp [hg1, hφ]
-
 /-- The tail of the distance `W(μ, ν)` for `N` points of a determinantal ensemble (p. 386). Here
 `D` is a bound of the diameter. -/
 theorem measureReal_wasserstein_le {V : Measure X} [IsFiniteMeasure V] [V.IsOpenPosMeasure]
@@ -119,20 +52,16 @@ theorem measureReal_wasserstein_le {V : Measure X} [IsFiniteMeasure V] [V.IsOpen
   · simp [← hD]
   rcases N.eq_zero_or_pos with rfl | hN
   · simp
-  obtain rfl : N = finrank ℂ H := by rw [finrank_eq_card_basis b, Fintype.card_fin]
-  obtain ⟨b', ψ, hψ, hdet⟩ := exists_orthonormalFamily (V := V) hH
-  have hlaw : betaEnsemble V (fun i ↦ (b i : X → ℂ)) 2 = betaEnsemble V ψ 2 := by
-    rw [betaEnsemble_basis_eq b b']
-    simp only [betaEnsemble, weightMeasure, hdet]
-  set f : (Fin (finrank ℂ H) → X) → ℝ := fun x ↦ (wasserstein (empiricalMeasure x) ν).toReal
-  have hf : IsSwapLipschitz f (D / finrank ℂ H) :=
+  obtain ⟨ψ, hψ, hlaw, -⟩ := exists_isOrthonormalFamily (V := V) hH b
+  set f : (Fin N → X) → ℝ := fun x ↦ (wasserstein (empiricalMeasure x) ν).toReal
+  have hf : IsSwapLipschitz f (D / N) :=
     ⟨fun x σ ↦ by simp only [f, empiricalMeasure_comp_perm], fun x i y ↦
       (abs_wasserstein_update_sub_le ν x i y).trans
         (div_le_div_of_nonneg_right hdiam (Nat.cast_nonneg _))⟩
   rw [hlaw]
   refine (measureReal_betaEnsemble_two_le hψ
     (continuous_wasserstein_empiricalMeasure ν).measurable hf ha).trans_eq ?_
-  have : (finrank ℂ H : ℝ) ≠ 0 := by exact_mod_cast hN.ne'
+  have : (N : ℝ) ≠ 0 := by exact_mod_cast hN.ne'
   congr 1
   field_simp
 
