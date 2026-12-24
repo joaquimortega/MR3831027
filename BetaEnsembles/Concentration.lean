@@ -86,7 +86,7 @@ private theorem sqDet_cons {Y : Type*} {m : ℕ} (v : Y → Fin (m + 1) → ℂ)
 
 /-- **Hoeffding's lemma** for a density `J` with respect to `μ` and a function that takes its values
 in an interval of length `2 c` where `J` does not vanish. -/
-private theorem integral_mul_exp_le [IsFiniteMeasure μ] {J g : X → ℝ} (hJm : Measurable J)
+private theorem integral_mul_exp_le {J g : X → ℝ} (hJm : Measurable J)
     (hJ0 : ∀ x, 0 ≤ J x) (hJ : Integrable J μ) (hgm : Measurable g) {c : ℝ}
     (hg : ∀ x y, J x ≠ 0 → J y ≠ 0 → |g x - g y| ≤ 2 * c) (hc : 0 ≤ c) (t : ℝ) :
     ∫ x, J x * Real.exp (t * g x) ∂μ ≤ (∫ x, J x ∂μ) *
@@ -215,7 +215,7 @@ private theorem abs_condMean_le [IsFiniteMeasure μ] {m : ℕ} {v : X → Fin (m
 
 /-- The induction step of the bound of the exponential moments: the integral over the other
 points, when the first one is `x`. -/
-private theorem integral_exp_cons_le [IsFiniteMeasure μ] {m : ℕ} {v : X → Fin (m + 1) → ℂ}
+private theorem integral_exp_cons_le {m : ℕ} {v : X → Fin (m + 1) → ℂ}
     (hv : Measurable v) {R : ℝ} (hR : ∀ x i, ‖v x i‖ ≤ R) {f : (Fin (m + 1) → X) → ℝ}
     (hfm : Measurable f) {c : ℝ} (hf : IsSwapLipschitz f c) (t : ℝ)
     (ih : ∀ {v' : X → Fin m → ℂ}, Measurable v' → ∀ {R' : ℝ}, (∀ x i, ‖v' x i‖ ≤ R') →
