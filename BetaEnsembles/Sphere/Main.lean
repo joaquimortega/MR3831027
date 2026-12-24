@@ -7,6 +7,7 @@ module
 
 public import BetaEnsembles.AlmostSure
 public import BetaEnsembles.Sphere.Sections
+import TauCeti.MeasureTheory.Constructions.HaarToSphere
 import TauCeti.MeasureTheory.Measure.PiWithDensity
 
 /-!
@@ -14,17 +15,12 @@ import TauCeti.MeasureTheory.Measure.PiWithDensity
 
 Theorem 1.2 and Corollary 3.1 for the spherical ensemble, with the chordal distance, and its density
 (1.2) in the plane.
-
-## Implementation notes
-
-* The invariance of the surface measure under linear isometries (`map_toSphere` below) is copied
-  from a later revision of Tau Ceti than the one this project uses.
 -/
 
 public section
 
 open MeasureTheory Metric Set Filter
-open scoped ENNReal Topology Pointwise
+open scoped ENNReal Topology
 
 namespace BetaEnsembles
 
@@ -39,13 +35,6 @@ private lemma map_normalize {α γ : Type*} [MeasurableSpace α] [MeasurableSpac
   rw [BetaEnsembles.normalize, BetaEnsembles.normalize, Measure.map_smul,
     Measure.map_apply hg MeasurableSet.univ, preimage_univ]
   exact hg.aemeasurable
-
-/-- `normalize` does not see a constant factor. -/
-private lemma normalize_smul {α : Type*} [MeasurableSpace α] (μ : Measure α) {c : ℝ≥0∞}
-    (h0 : c ≠ 0) (ht : c ≠ ∞) : BetaEnsembles.normalize (c • μ) = BetaEnsembles.normalize μ := by
-  unfold BetaEnsembles.normalize
-  rw [smul_apply, smul_eq_mul, smul_smul, ENNReal.mul_inv (Or.inl h0) (Or.inl ht),
-    mul_right_comm, ENNReal.inv_mul_cancel h0 ht, one_mul]
 
 /-- The image of a measure with a density which factors through the map. -/
 private lemma map_withDensity_comp {α γ : Type*} [MeasurableSpace α] [MeasurableSpace γ]
@@ -151,31 +140,6 @@ theorem map_planarEnsemble (N : ℕ) :
   rw [planarEnsemble, map_normalize _ hg, sphericalEnsemble, h,
     normalize_smul _ h0 ENNReal.ofReal_ne_top]
 
-/-- A linear isometric equivalence preserves the surface measure. Copied from Tau Ceti
-(`LinearIsometryEquiv.map_toSphere`, `TauCeti/MeasureTheory/Constructions/HaarToSphere.lean`,
-in a later revision than the one of this project). -/
-private lemma map_toSphere {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [MeasurableSpace E]
-    [BorelSpace E] (f : E ≃ₗᵢ[ℝ] E) (μ : Measure E) :
-    μ.toSphere.map (Subtype.map f fun x hx ↦ by simpa using hx) = (μ.map f).toSphere := by
-  set g : sphere (0 : E) 1 → sphere (0 : E) 1 := Subtype.map f fun x hx ↦ by simpa using hx
-  have hg : Measurable g := f.continuous.measurable.subtype_map _
-  ext s hs
-  have hcone : Ioo (0 : ℝ) 1 • ((↑) '' (g ⁻¹' s) : Set E) =
-      f ⁻¹' (Ioo (0 : ℝ) 1 • ((↑) '' s : Set E)) := by
-    ext x
-    simp only [mem_preimage, Set.mem_smul, mem_image, exists_exists_and_eq_and]
-    constructor
-    · rintro ⟨r, hr, u, hu, rfl⟩
-      exact ⟨r, hr, g u, hu, by simp [g]⟩
-    · rintro ⟨r, hr, v, hv, hx⟩
-      refine ⟨r, hr, ⟨f.symm v, by simp⟩, ?_, ?_⟩
-      · simpa [g, Subtype.map] using hv
-      · simpa using congrArg f.symm hx
-  have hmap : ∀ t : Set E, μ.map f t = μ (f ⁻¹' t) := fun t ↦ by
-    simpa using f.toHomeomorph.toMeasurableEquiv.map_apply (μ := μ) t
-  rw [Measure.map_apply hg hs, Measure.toSphere_apply' _ (hg hs), Measure.toSphere_apply' _ hs,
-    hmap, hcone]
-
 /-- The spherical ensemble is invariant under the isometries of the sphere (p. 380). -/
 theorem map_sphericalEnsemble (N : ℕ) (β : ℝ)
     (U : EuclideanSpace ℝ (Fin 3) ≃ₗᵢ[ℝ] EuclideanSpace ℝ (Fin 3)) :
@@ -187,7 +151,7 @@ theorem map_sphericalEnsemble (N : ℕ) (β : ℝ)
   have hσ : sphereArea.map (rotate U) = sphereArea := by
     rw [sphereArea, map_normalize _ hr]
     congr 1
-    exact (map_toSphere U volume).trans (by rw [U.measurePreserving.map_eq])
+    exact (U.map_toSphere volume).trans (by rw [U.measurePreserving.map_eq])
   have hpi : (Measure.pi fun _ : Fin N ↦ sphereArea).map (fun P i ↦ rotate U (P i)) =
       Measure.pi fun _ : Fin N ↦ sphereArea := by
     have : SigmaFinite (sphereArea.map (rotate U)) := by rw [hσ]; infer_instance

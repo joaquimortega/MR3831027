@@ -111,7 +111,7 @@ section Ensemble
 variable [MeasurableSpace X]
 
 /-- A constant factor of a measure disappears after normalization. -/
-private theorem normalize_smul {Y : Type*} [MeasurableSpace Y] (μ : Measure Y) {c : ℝ≥0∞}
+theorem normalize_smul {Y : Type*} [MeasurableSpace Y] (μ : Measure Y) {c : ℝ≥0∞}
     (hc0 : c ≠ 0) (hc : c ≠ ⊤) : normalize (c • μ) = normalize μ := by
   rw [normalize, normalize, smul_apply, smul_eq_mul, smul_smul,
     ENNReal.mul_inv (Or.inl hc0) (Or.inl hc), mul_right_comm, ENNReal.inv_mul_cancel hc0 hc,
